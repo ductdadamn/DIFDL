@@ -314,7 +314,7 @@ def stage_sd15(args):
     def edit():
         from PIL import Image
         from synth_common import blend, boxes_to_mask, inner_feather, latent_cover_mask
-        from gen_sd15_findit2 import ink_stats
+        from gen_sd15_findit2 import DEFAULT_STEPS, DEFAULT_STRENGTH, ink_stats, paper_prefill
         with Image.open(first_receipt()) as im:
             rgb = np.array(im.convert("RGB"))
         crop = rgb[:512, :512].copy() if min(rgb.shape[:2]) >= 512 else np.full((512, 512, 3), 230, np.uint8)
@@ -323,19 +323,20 @@ def stage_sd15(args):
         times = []
         for seed in (1, 2):  # 2nd call = steady-state speed for the ETA
             t0 = time.time()
-            raw = inpaint(state["pipe"], crop, latent_cover_mask(gt), seed)
+            raw = inpaint(state["pipe"], paper_prefill(crop, gt, seed), latent_cover_mask(gt), seed,
+                          steps=DEFAULT_STEPS, strength=DEFAULT_STRENGTH)  # the production path (img2img)
             times.append(time.time() - t0)
         out = blend(raw, crop, inner_feather(gt))
         outside = int(np.abs(out.astype(int) - crop.astype(int))[gt == 0].max(initial=0))
         vae_shift = float(np.abs(raw.astype(int) - crop.astype(int))[gt == 0].mean())
         inside = float(np.abs(out.astype(int) - crop.astype(int))[gt > 0].mean())
-        dark, ring, ok = ink_stats(out, crop, gt)
+        dark, rule, ok = ink_stats(out, crop, gt)
         if raw.shape != (512, 512, 3) or outside != 0 or inside < 1.0:
             raise RuntimeError(f"raw {raw.shape}, max|diff| outside GT after paste={outside} (must be 0), "
                                f"mean|diff| inside={inside:.2f} (must be > 1)")
         return (f"{times[-1]:.1f}s/img (1st {times[0]:.1f}s), peak VRAM {torch.cuda.max_memory_allocated() / 2**30:.2f} GB | "
                 f"outside GT after paste: max|diff|=0 (bit-exact) | raw SD outside GT mean|diff|={vae_shift:.2f} "
-                f"(VAE shift the paste removes) | inside mean|diff|={inside:.1f} | ink dark={dark:.3f} ring={ring:.3f} ok={ok}")
+                f"(VAE shift the paste removes) | inside mean|diff|={inside:.1f} | strength {DEFAULT_STRENGTH} + paper prefill | ink dark={dark:.3f} rule={rule:.3f} ok={ok}")
     check("SD-1.5 inpaint 1 crop + inner-feather paste", edit)
 
 

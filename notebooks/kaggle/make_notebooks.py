@@ -309,17 +309,28 @@ print("nb01:", PREP, "| LaMa output for pair check:", LAMA or "NOT FOUND (pair c
 MAN = f"{OUT}/manifest_sd15.jsonl"
 '''),
     ("md", '''
-## 2. Smoke test 10 mẫu (test) → QA → xem contact sheet
-Kiểm tra bằng mắt: vùng đỏ phải là **nền giấy trơn**, không có chữ giun dế / đốm đen, không thấy viền hộp. Cột |diff| chỉ sáng **trong** mask.
+## 2. Pilot: quét `strength` trên cùng 10 mẫu test (~8 phút) → chọn 1 giá trị
+Pilot ngày 29/11 (KAGGLE_RUN_LOG #14): ở `strength=1.0`, SD **viết lại chữ** lấy từ ngữ cảnh ("1.00 SR" → "5.00 SR") thay vì xóa.
+Cách sửa: tô trước vùng GT bằng màu + hạt giấy xung quanh, sau đó SD khử nhiễu từ mức `strength` (<1). Toàn bộ vùng vẫn do SD-1.5 sinh lại và giải mã qua VAE.
+Mỗi `strength` ghi ra một thư mục riêng (`/kaggle/working/sweep`), **không** lẫn vào dataset.
+Đọc bảng: cột nào vùng GT là **giấy trơn**, cùng tông với giấy xung quanh, **không có chữ hay số mới**, và ít `FLAG` nhất thì chọn.
 '''),
     ("code", '''
-!{PY} scripts/gen_sd15_findit2.py --findit2-root auto --manifest {MAN} --out {OUT} --split test --limit 10
-!{PY} scripts/qa_synth.py --gen sd15 --out {OUT} --manifest {MAN} --sheet-n 10 {PAIR}
+SWEEP = [1.0, 0.85, 0.7, 0.55]
+for s in SWEEP:
+    !{PY} scripts/gen_sd15_findit2.py --findit2-root auto --manifest {MAN} --out /kaggle/working/sweep/s{s} --split test --limit 10 --strength {s}
+RUNS = " ".join(f"--run s{s}=/kaggle/working/sweep/s{s}" for s in SWEEP)
+!{PY} scripts/sd15_sweep_sheet.py {RUNS} --out /kaggle/working/sweep/sweep_sheet.png
+from IPython.display import Image, display
+display(Image(filename="/kaggle/working/sweep/sweep_sheet.png", width=1000))
 '''),
-    ("code", SHOW.format(gen="sd15")),
-    ("md", "## 3. Chạy đủ (800 mẫu, ~45–70 phút) → QA cuối (tỷ lệ gắn cờ → Limitations)"),
+    ("md", '''
+## 3. Chạy đủ với `STRENGTH` đã chọn (800 mẫu, ~45–70 phút) → QA cuối (tỷ lệ gắn cờ → Limitations)
+**Sửa `STRENGTH` theo kết quả ô trên** (Claude/Thiết chốt). `gen_params.json` khóa cấu hình: nếu `OUT` còn ảnh sinh từ một cấu hình khác thì script **dừng**, không trộn.
+'''),
     ("code", '''
-!{PY} scripts/gen_sd15_findit2.py --findit2-root auto --manifest {MAN} --out {OUT}
+STRENGTH = 0.8   # <- giá trị chọn từ sweep
+!{PY} scripts/gen_sd15_findit2.py --findit2-root auto --manifest {MAN} --out {OUT} --strength {STRENGTH}
 !{PY} scripts/qa_synth.py --gen sd15 --out {OUT} --manifest {MAN} {PAIR}
 '''),
     ("code", SHOW.format(gen="sd15")),

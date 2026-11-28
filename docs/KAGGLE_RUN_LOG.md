@@ -172,6 +172,33 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
 
 ---
 
+## #14 — NB4-5 (smoke SD-1.5 10 mẫu test), 29/11/2026: SD **viết lại chữ** thay vì xóa; QA mực để lọt
+- **Đã chạy ổn:**
+  - doctor `sd15`: 5 PASS, 4.0 s/ảnh, VRAM 2.6 GB, ngoài GT bit-exact sau khi ghép.
+  - NB5 JPEG stress: 900 ảnh, verify đạt.
+  - NB4: chọn vùng 800 mục, smoke 10/10 mẫu, 0 hard failure, kiểm tra cặp với LaMa 10/10.
+- **Triệu chứng (contact sheet):** có 6/10 mẫu trong đó SD sinh ra **chữ/số mới, đọc được**:
+  - `1.00 SR → 5.00 SR`, `3.08 → 0.80`, `169.78 → .00`, `332.30 → 0.00`;
+  - `TEL: 03-3271 9872 → FAELLIZTN`, và `4.90/0.00` thành ký tự xoay ngang.
+  - Chỉ 4/10 mẫu là xóa sạch.
+  - Prompt "blank paper" và negative "text, digits…" gần như không có tác dụng.
+- **Nguyên nhân gốc:**
+  1. Với `strength=1.0`, SD bắt đầu từ nhiễu thuần. UNet inpainting 9 kênh nhìn thấy ngữ cảnh xung quanh toàn là chữ in, nên "hoàn thiện" vùng mask bằng glyph cùng phong cách. Ngữ cảnh thắng prompt.
+  2. QA mực lấy mốc tham chiếu là vòng 6px quanh GT. Vòng này chứa chữ của dòng bên trên/dưới (`dark_ring` 0.13–0.26), nên ngưỡng quá lỏng và đúng các mẫu viết số bịa lại được "ok". 4 mẫu bị flag lại là những mẫu có ít mực bịa hơn.
+- **Hệ quả nếu cứ chạy full:**
+  - Nhãn vẫn đúng, vì vùng đó vẫn bị sửa.
+  - Nhưng tập "SD-1.5 Removal" thực chất thành nửa Replacement. So sánh cặp LaMa vs SD trên cùng mask trộn lẫn hai yếu tố: kiến trúc generator **và** loại thao tác.
+- **Cách sửa (commit này):**
+  - `paper_prefill`: tô GT bằng trung vị màu của nửa sáng vòng 8px, cộng hạt Gaussian theo std của giấy.
+  - `--strength` < 1: SD khởi tạo từ latent của tờ giấy đã tô, không phải từ nhiễu thuần. Kênh masked-image giữ nguyên ngữ cảnh. Mọi pixel GT vẫn được SD khử nhiễu và giải mã qua VAE, nên vết diffusion vẫn còn.
+  - `--steps` 30: số bước thực = 30 × strength.
+  - QA mực mới (`rule_ink`): chỉ đường kẻ bảng trong ảnh gốc mới được coi là mực hợp lệ. Đã thử trên ảnh tổng hợp: glyph còn sót và số bịa bị flag, đường kẻ ngang/dọc được giữ.
+  - `gen_params.json` khóa cấu hình theo thư mục output. Ảnh smoke cũ (strength 1.0, không có params) sẽ làm script **dừng**, không bị trộn vào dataset.
+  - NB4 thêm bước sweep `strength` 1.0/0.85/0.7/0.55 trên cùng 10 mẫu, có bảng so sánh, trước khi chạy full.
+- **Ghi cho báo cáo:** đây là bằng chứng trực tiếp cho luận điểm *Generator Training Domain*. SD-1.5 (LAION) không biết "xóa chữ khỏi hóa đơn" là gì; nó tái tạo phân phối chữ từ ngữ cảnh. Giữ ảnh contact sheet (`qa_nb5/sd15_contact_sheet.png`) làm hình cho Ch.4.
+
+---
+
 ## Rủi ro còn mở (chưa kiểm chứng trên Kaggle)
 | Rủi ro | Doctor check phát hiện | Phương án nếu FAIL |
 |---|---|---|

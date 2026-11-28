@@ -4,18 +4,25 @@
 Per entry (crop is already 512x512 at native resolution -> no resize):
   1. GT = text-line boxes + mask_dilate px (identical to LaMa; test/val rows are the SAME crop+mask as LaMa).
   2. SD gets a mask covering every 8x8 latent cell of the GT (+4px), the "blank paper / no text" prompt and a
-     "text, digits, ink..." negative prompt (guidance 7.5, 25 steps, strength 1.0, seed from the manifest).
+     "text, digits, ink..." negative prompt (guidance 7.5, seed from the manifest).
+     Pilot 29/11 (KAGGLE_RUN_LOG #14): at strength 1.0 SD *re-writes* text copied from the context
+     ("1.00 SR" -> "5.00 SR", "TEL: 03-..." -> "FAELLIZTN") instead of removing it. So the GT pixels are first
+     pre-filled with the local paper colour + grain and SD runs at --strength < 1 (img2img from that blank paper):
+     the whole region is still denoised + VAE-decoded by SD-1.5 (diffusion/VAE traces), but it starts from paper.
   3. SD VAE-decodes the WHOLE image, so the result is pasted back with an alpha feathered INSIDE the GT
      (0.3 at the GT border -> 1 at 3px inside, exactly 0 outside): outside the GT stays bit-exact (exact label),
      no hard seam from the VAE colour shift.
-  4. Ink QA: share of dark (<120) pixels inside the GT vs a 6px paper ring around it in the original.
+  4. Ink QA: share of dark (<120) pixels inside the GT vs the share of the GT covered by table RULES in the original
+     (horizontal dark runs >= 24px, or a column fully dark across the GT) - the only ink that may stay.
+     (The old 6px-ring reference counted the neighbouring text lines and let re-written digits pass.)
      Fails -> retry seed+1, seed+2; still failing -> keep the attempt with the least ink and flag it
      (the region is still edited, so the label stays correct; the flag rate goes to Limitations).
 Outputs: data_synth/sd15/<split>/{images,masks,pristine,raw}/<id>.png  (raw = un-pasted SD output)
-         data_synth/qa/sd15_ink.jsonl  ({id, attempts, dark, dark_ring, flag})
+         data_synth/qa/sd15_ink.jsonl  ({id, split, attempts, dark, dark_ref, flag}) + sd15/gen_params.json
 --textdemo N: N AnyText-replacement crops with a prompt that WRITES the new text (no negative), saved to
          data_synth/sd15_textdemo/ (NOT part of the dataset: figure "SD-1.5 cannot write text" vs AnyText).
-Resumable: entries whose outputs exist are skipped.
+Resumable: entries whose outputs exist are skipped; <out>/sd15/gen_params.json pins the settings and a re-run with
+different settings into the same --out is refused (no silent mix of two configurations).
 
 CPU dry run:  python scripts/gen_sd15_findit2.py --backend dummy --limit 5
 """
@@ -35,11 +42,14 @@ from synth_common import (blend, boxes_to_mask, dilate, inner_feather, latent_co
 
 ROOT = Path(__file__).resolve().parents[1]
 DARK = 120
+RULE_RUN = 24          # a horizontal dark run this long inside the GT is a table rule, not a glyph
+DEFAULT_STRENGTH = 0.8
+DEFAULT_STEPS = 30     # effective denoising steps = steps * strength
 
 
 def make_backend(name: str, model: str):
     if name == "dummy":
-        def run(rgb, sd_mask, seed, prompt=None, negative=None):
+        def run(rgb, sd_mask, seed, prompt=None, negative=None, **_):
             out = rgb.copy()
             out[:] = np.clip(out.astype(int) + 3, 0, 255).astype(np.uint8)  # mimic a global VAE shift
             out[sd_mask > 0] = np.median(rgb[sd_mask == 0], axis=0).astype(np.uint8)
@@ -57,19 +67,75 @@ def make_backend(name: str, model: str):
           + (f" ({torch.cuda.get_device_name(0)})" if dev == "cuda" else ""), flush=True)
     pipe = load_pipeline(mdir, dev)
 
-    def run(rgb, sd_mask, seed, prompt=None, negative=None):
-        kw = {} if prompt is None else {"prompt": prompt, "negative": negative}
+    def run(rgb, sd_mask, seed, prompt=None, negative=None, **kw):
+        if prompt is not None:
+            kw.update(prompt=prompt, negative=negative)
         return inpaint(pipe, rgb, sd_mask, seed, **kw)
     return run, origin
 
 
+def _runs(v):
+    """(start, end) of the True runs of a 1-D bool array."""
+    d = np.diff(np.concatenate([[0], v.astype(np.int8), [0]]))
+    return zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0])
+
+
+def rule_ink(gray, gt):
+    """Dark pixels of the ORIGINAL inside the GT that belong to table rules (may legitimately stay after removal):
+    horizontal dark runs >= RULE_RUN px, or a GT column segment that is >= 90% dark (a vertical rule crossing the
+    line; glyph strokes never fill it because the GT is the box + mask_dilate px)."""
+    dark = (gray < DARK) & (gt > 0)
+    rule = np.zeros_like(dark)
+    for y in np.nonzero(dark.any(1))[0]:
+        for a, b in _runs(dark[y]):
+            if b - a >= RULE_RUN:
+                rule[y, a:b] = True
+    for x in np.nonzero(dark.any(0))[0]:
+        for a, b in _runs(gt[:, x] > 0):
+            if b - a >= 8 and dark[a:b, x].mean() >= 0.9:
+                rule[a:b, x] |= dark[a:b, x]
+    return rule
+
+
 def ink_stats(out, orig, gt):
+    """-> (dark share inside GT after edit, rule share allowed, ok)."""
     g_out = np.asarray(Image.fromarray(out).convert("L"))
     g_org = np.asarray(Image.fromarray(orig).convert("L"))
-    ring = (dilate(gt, 6) > 0) & (gt == 0)
     dark = float((g_out[gt > 0] < DARK).mean())
-    dark_ring = float((g_org[ring] < DARK).mean()) if ring.any() else 0.0
-    return dark, dark_ring, dark <= max(0.02, dark_ring + 0.02)
+    ref = float(rule_ink(g_org, gt)[gt > 0].mean())
+    return dark, ref, dark <= ref + 0.02
+
+
+def paper_prefill(crop, gt, seed):
+    """Fill the GT with the local paper: median colour of the brighter half of an 8px ring around it + Gaussian grain
+    with the ring's own std (clipped to 6). Only the init of the diffusion; SD re-generates every GT pixel."""
+    ring = (dilate(gt, 8) > 0) & (gt == 0)
+    px = crop[ring].astype(np.float32) if ring.any() else crop.reshape(-1, 3).astype(np.float32)
+    lum = px.mean(1)
+    paper = px[lum >= np.median(lum)]
+    rng = np.random.default_rng(int(seed) % (2 ** 32))
+    noise = rng.normal(0, min(6.0, float(paper.std(0).mean())), size=(int((gt > 0).sum()), 1))
+    out = crop.copy()
+    out[gt > 0] = np.clip(np.median(paper, 0)[None] + noise, 0, 255).astype(np.uint8)
+    return out
+
+
+def check_params(out_root: Path, params: dict):
+    """Pin generation settings per output dir; refuse to mix configurations in one dataset."""
+    f = out_root / "sd15" / "gen_params.json"
+    stale = f"{out_root / 'sd15'} and {out_root / 'qa' / 'sd15_ink.jsonl'}"
+    if f.exists():
+        old = json.loads(f.read_text())
+        if old != params:
+            diff = {k: (old.get(k), params.get(k)) for k in sorted(set(old) | set(params)) if old.get(k) != params.get(k)}
+            raise SystemExit(f"[STOP] {f} was generated with other settings (old, new): {diff}. "
+                             f"Use another --out, or delete {stale} to regenerate.")
+        return
+    if (out_root / "sd15").is_dir() and any((out_root / "sd15").rglob("*.png")):
+        raise SystemExit(f"[STOP] {out_root / 'sd15'} has outputs but no gen_params.json (older run, unknown "
+                         f"settings). Delete {stale}, or use another --out.")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(params, indent=2))
 
 
 def textdemo(args, run):
@@ -120,6 +186,9 @@ def main():
     ap.add_argument("--split", choices=["train", "val", "test"], default=None)
     ap.add_argument("--limit", type=int, default=0, help="process at most N new entries (smoke test)")
     ap.add_argument("--retries", type=int, default=2, help="extra seeds tried when ink QA fails")
+    ap.add_argument("--strength", type=float, default=DEFAULT_STRENGTH, help="1.0 = from pure noise (re-writes text)")
+    ap.add_argument("--steps", type=int, default=DEFAULT_STEPS)
+    ap.add_argument("--prefill", choices=["paper", "none"], default="paper")
     ap.add_argument("--textdemo", type=int, default=0, metavar="N", help="only make N 'SD writes text' demos")
     ap.add_argument("--anytext-manifest", type=Path, default=None)
     ap.add_argument("--anytext-out", default=None, help="dir containing anytext/test/images (for the demo sheet)")
@@ -133,6 +202,10 @@ def main():
         textdemo(args, run)
         return
 
+    from sd15_loader import NEGATIVE, PROMPT, REPO, REVISION
+    check_params(args.out, {"backend": args.backend, "model": f"{REPO}@{REVISION}", "prompt": PROMPT,
+                            "negative": NEGATIVE, "guidance": 7.5, "steps": args.steps, "strength": args.strength,
+                            "prefill": args.prefill, "retries": args.retries, "ink_rule_run": RULE_RUN})
     entries = [e for e in read_jsonl(args.manifest) if e["gen"] == "sd15"]
     if args.split:
         entries = [e for e in entries if e["split"] == args.split]
@@ -164,20 +237,21 @@ def main():
 
             best, err = None, None
             for a in range(args.retries + 1):
+                sd_in = paper_prefill(crop, gt, e["seed"] + a) if args.prefill == "paper" else crop
                 try:
-                    raw = run(crop, sd_mask, e["seed"] + a)
+                    raw = run(sd_in, sd_mask, e["seed"] + a, strength=args.strength, steps=args.steps)
                 except RuntimeError as exc:
                     err = str(exc).strip().splitlines()[-1][:160]
                     break
                 out = blend(raw, crop, alpha)
-                dark, dark_ring, ok = ink_stats(out, crop, gt)
+                dark, dark_ref, ok = ink_stats(out, crop, gt)
                 if best is None or dark < best[2]:
-                    best = (out, raw, dark, dark_ring, a + 1)
+                    best = (out, raw, dark, dark_ref, a + 1)
                 if ok:
                     break
             if best is None:
                 failed.append((e["id"], err)); continue
-            out, raw, dark, dark_ring, attempts = best
+            out, raw, dark, dark_ref, attempts = best
             flag = not ink_stats(out, crop, gt)[2]
             n_flag += flag
             assert (out[gt == 0] == crop[gt == 0]).all(), "outside-GT pixels changed"  # never ship a wrong label
@@ -188,9 +262,9 @@ def main():
             save_png(crop, p["pristine"])
             save_png(raw, p["images"].parent.parent / "raw" / p["images"].name)
             qa[e["id"]] = {"id": e["id"], "split": e["split"], "attempts": attempts, "dark": round(dark, 4),
-                           "dark_ring": round(dark_ring, 4), "flag": bool(flag)}
+                           "dark_ref": round(dark_ref, 4), "flag": bool(flag)}
             if attempts > 1 or flag:
-                print(f"  [ink] {e['id']}: attempts={attempts} dark={dark:.3f} ring={dark_ring:.3f}"
+                print(f"  [ink] {e['id']}: attempts={attempts} dark={dark:.3f} rule={dark_ref:.3f}"
                       + ("  FLAG (kept least-ink attempt)" if flag else ""), flush=True)
             if i % 25 == 0 or i == len(todo):
                 el = time.time() - t0

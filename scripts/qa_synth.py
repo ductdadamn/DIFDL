@@ -101,6 +101,10 @@ def main():
         extra["ink_qa"] = {"records": len(ink), "retried": sum(r["attempts"] > 1 for r in ink.values()),
                            "flagged": len(flagged), "flag_rate": round(len(flagged) / max(1, len(ink)), 4),
                            "flagged_ids": flagged[:50]}
+        gp = args.out / "sd15" / "gen_params.json"
+        extra["gen_params"] = json.loads(gp.read_text()) if gp.exists() else None
+        if not gp.exists() and ink:
+            hard["sd15_outputs_without_gen_params"].append(str(args.out / "sd15"))
         if args.pair_root:
             n_pair = 0
             for e, p in ok_entries:

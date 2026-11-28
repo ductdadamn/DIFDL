@@ -73,8 +73,10 @@ def load_pipeline(model_dir: Path, device: str = "cuda"):
 
 
 def inpaint(pipe, rgb, sd_mask, seed: int, prompt: str = PROMPT, negative: str = NEGATIVE,
-            steps: int = 25, guidance: float = 7.5):
-    """rgb uint8 HxWx3 (512x512), sd_mask {0,1} -> raw SD output uint8 HxWx3 (whole image VAE-decoded)."""
+            steps: int = 25, guidance: float = 7.5, strength: float = 1.0):
+    """rgb uint8 HxWx3 (512x512), sd_mask {0,1} -> raw SD output uint8 HxWx3 (whole image VAE-decoded).
+    strength < 1: the diffusion starts from the (noised) latents of `rgb` instead of pure noise, so a paper-prefilled
+    `rgb` steers SD towards blank paper (the 9-ch UNet's masked-image input is rgb*(1-mask): context unchanged)."""
     import numpy as np
     import torch
     from PIL import Image
@@ -82,5 +84,5 @@ def inpaint(pipe, rgb, sd_mask, seed: int, prompt: str = PROMPT, negative: str =
     g = torch.Generator(device=pipe.device).manual_seed(int(seed) % (2 ** 63))
     out = pipe(prompt=prompt, negative_prompt=negative or None, image=Image.fromarray(rgb),
                mask_image=Image.fromarray((sd_mask > 0).astype(np.uint8) * 255), height=h, width=w,
-               num_inference_steps=steps, guidance_scale=guidance, strength=1.0, generator=g).images[0]
+               num_inference_steps=steps, guidance_scale=guidance, strength=float(strength), generator=g).images[0]
     return np.array(out.convert("RGB"))
