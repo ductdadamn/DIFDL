@@ -86,10 +86,19 @@ def main():
     ap.add_argument("--gens", nargs="+", default=list(GENS), choices=GENS)
     ap.add_argument("--qf", type=int, nargs="+", default=[70, 50])
     ap.add_argument("--limit", type=int, default=0, help="per gen, smoke test")
+    ap.add_argument("--require", nargs="*", default=[], choices=GENS,
+                    help="stop (no output) if any of these generators is not found - avoids saving an incomplete version")
     args = ap.parse_args()
     src = KAGGLE_INPUT if args.src == "auto" else Path(args.src)
 
     tests = find_test_dirs(src, args.gens)
+    missing = [g for g in args.require if g not in tests]
+    if missing:
+        attached = sorted(str(p.relative_to(src)) for p in src.glob("*/*/*") if p.is_dir()) if src.is_dir() else []
+        raise SystemExit(f"[ERROR] required generator(s) {missing} not found under {src}.\n"
+                         f"        Attached inputs: {attached}\n"
+                         f"        Fix: Add Input the notebook output that holds <gen>/test (e.g. nb04-sd15 for sd15), "
+                         f"check that version actually has output files, then re-run this cell.")
     if not tests:
         raise SystemExit(f"[ERROR] no generator test set found under {src}")
 

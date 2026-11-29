@@ -377,7 +377,8 @@ Script tự kiểm tra từng file: đúng JPEG, bảng lượng tử khớp QF,
 PY = "/tmp/venv_jpeg/bin/python"
 """),
     ("code", """
-!{PY} scripts/make_jpeg_stress.py --src auto --out /kaggle/working/data_synth_stress
+# --require: dừng hẳn nếu thiếu một bộ (đã từng lặng lẽ [skip] sd15 rồi vẫn Save Version thiếu - KAGGLE_RUN_LOG #15)
+!{PY} scripts/make_jpeg_stress.py --src auto --out /kaggle/working/data_synth_stress --require lama sd15 anytext
 """),
     ("code", """
 # Xem 1 mẫu mỗi bộ: PNG gốc | QF70 | QF50 (phóng to 2x một góc 128px để thấy block 8x8)

@@ -221,6 +221,15 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
 
 ---
 
+## #15 — NB5-3 (JPEG stress), 29/11/2026: `[skip] sd15` nhưng vẫn Save Version (nb05-jpeg v2 thiếu SD-1.5)
+- **Triệu chứng:** sau khi đã lưu nb04-sd15 v1, NB5-3 vẫn in `[skip] sd15: no sd15/test/{images,masks} under /kaggle/input`, nén xong lama + anytext rồi `[OK]`. Version 2 được lưu nhưng thiếu SD-1.5.
+- **Nguyên nhân gốc:**
+  - `make_jpeg_stress.py --src auto` coi mọi generator là tùy chọn, nên thiếu một bộ cũng không làm cell fail.
+  - Vì sao không thấy sd15 thì chưa rõ: hoặc chưa Add Input `nb04-sd15`, hoặc version 1 của nb04 không có file output. Lần chạy tới sẽ in danh sách input để xác định.
+- **Cách sửa (commit này):** thêm `--require`. NB5-3 giờ gọi `--require lama sd15 anytext`: thiếu một bộ là dừng, in danh sách input đang gắn, không ghi file nào, nên không thể Save một version thiếu.
+
+---
+
 ## Rủi ro còn mở (chưa kiểm chứng trên Kaggle)
 | Rủi ro | Doctor check phát hiện | Phương án nếu FAIL |
 |---|---|---|
