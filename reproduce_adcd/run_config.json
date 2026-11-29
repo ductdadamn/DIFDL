@@ -1,0 +1,23 @@
+{
+  "gpus": "0",
+  "doctamper_root": "/home/pc/workspaces/difdl_ds/DIFDL/doctamper_root",
+  "docres_ckpt": "/home/pc/workspaces/difdl_ds/DIFDL/weights/docres.pkl",
+  "out_dir": "/home/pc/workspaces/difdl_ds/DIFDL/exp_out/moc0_repro_20pct_20ep",
+  "subset_ratio": 0.2,
+  "max_train_samples": 0,
+  "epochs": 20,
+  "train_bs": 8,
+  "accum_step": 2,
+  "val_bs": 2,
+  "val_samples": 100,
+  "lr": 0.0003,
+  "min_lr": 1e-05,
+  "weight_decay": 0.0001,
+  "workers": 4,
+  "seed": 42,
+  "print_freq": 100,
+  "no_grad_ckpt": false,
+  "no_resume": false,
+  "master_port": 0,
+  "check_only": false
+}

@@ -22,15 +22,17 @@ group_def/
 ├── TIEN_DO_CONG_VIEC.csv      # Sheet theo dõi tiến độ 7 thành viên
 ├── docs/                      # Tài liệu đọc hiểu, công thức metrics, biểu đồ EDA & Explainability
 │   └── eda_figs/
-├── scripts/                   # Scripts PoC, split ID findit2, sinh LaMa/SD-1.5/AnyText/TextDiffuser, eval_metrics.py
-│   └── poc_option_b.py        # Script PoC đã chạy kiểm chứng trên RTX 4060 8GB
+├── reproduce_adcd/            # Kết quả Mốc 0 (metrics_epoch.csv, subset_20pct_ids.json, moc0_curves_report.png)
+├── scripts/                   # Scripts PoC, plot Mốc 0, split ID findit2, sinh Đa Generator, eval_metrics.py
+│   ├── poc_option_b.py        # Script PoC đã chạy kiểm chứng trên RTX 4060 8GB
+│   └── plot_moc0_curves.py    # Script vẽ biểu đồ 300 DPI tách trục Y cho Mốc 0
 ├── src/                       # Mã nguồn làm việc (bản copy sạch từ ADCD-Net để phát triển)
 │   ├── cfg.py                 # Đã trỏ sẵn về doctamper_root/ và weights/
 │   ├── ds.py                  # Đã vá BGR->RGB và fallback ocr_mask khi thiếu DocTamperOCR/
+│   ├── loss/lovasz_loss.py    # Đã vá movedim(probas, 1, -1) sửa lỗi chiều Class của repo gốc
 │   ├── main.py
 │   ├── seg_char.py
-│   ├── model/
-│   └── loss/
+│   └── model/
 │
 ├── weights/                   # [Ignored] ADCDNet.pth và docres.pkl
 ├── T-SROIE_test/              # [Ignored] 1.579 ảnh hóa đơn GAN (998 train / 255 val / 326 test theo ID findit2)
@@ -44,14 +46,13 @@ group_def/
 ## 2. Thiết lập Môi trường, Hạ tầng & Chạy Thử Nghiệm Nhanh (PoC)
 
 ### 2.1. Phân bổ Hạ tầng Thực tế
-- **Train chính thức (Mốc 0, Mốc 1, Mốc 2):** Chạy DDP trên **Server Lab `2 × Quadro RTX 4000 (8GB)`** *(Turing CC `7.5`, chỉ dùng `fp16` AMP + `enable_grad_checkpointing()`, **không dùng `bf16`**; `bs = 4/GPU × 2 GPU × accum_step = 4` $\Rightarrow$ `effective batch size = 32`, `dl_workers = 4`, `TMPDIR=/dev/shm`)*.
-- **Sinh dữ liệu Removal nhẹ (`LaMa`, `SD-1.5 Inpainting`):** Chạy ngay trên **RTX 4060 8GB** của nhóm (`~2–4 GB VRAM` ở `FP16`).
-- **Sinh dữ liệu Diffusion sửa chữ (`AnyText`, `TextDiffuser`):** Chạy 1 lần duy nhất trên **Kaggle (`T4 16GB`) hoặc Google Colab (`T4 16GB`)** miễn phí, rồi tải về lưu cố định trên server.
+- **Server Chính Thức (`RTX 5060 Ti 16GB VRAM` + `64GB RAM` + `1TB Storage` + `Intel Core Ultra 7`):** Chạy trọn gói cả sinh dữ liệu nặng (`AnyText`, `TextDiffuser`, `SD-1.5`, `LaMa`, `PaddleOCR`), chạy Benchmark (`TruFor`, `DTD`) lẫn train chính thức **Mốc 0 (đã xong `Mean Val F1 = 0.6130`), Mốc 1, Mốc 2 và Ablation** (`fp16` AMP + `grad_ckpt`, `train_bs=8..16, accum=4..2` $\Rightarrow$ `effective batch size = 32`, `workers=6..8`, `TMPDIR=/dev/shm`).
+- **Máy dev cá nhân (`3 × RTX 4060 8GB`, `1 × RTX 3050`):** Debug code, chạy thử `LaMa` (`~2 GB`) / `SD-1.5` (`~4 GB`) và đánh giá nhanh.
 
 ### 2.2. Yêu cầu hệ thống & thư viện
-- Python `3.10` + gói hệ thống `libjpeg-dev` (bắt buộc trước khi build `jpeg2dct`: `sudo apt-get install -y libjpeg-dev`)
-- PyTorch `2.3.0+cu121`
-- Thư viện chính: `albumentations==2.0.8`, `jpeg2dct==0.2.4`, `efficientnet_pytorch==0.7.1`, `einops==0.8.2`, `opencv-python-headless`, `scipy`, `tqdm`, `tensorboard`, `paddleocr`, `simple-lama-inpainting`, `diffusers` / `transformers` / `accelerate` (cho `SD-1.5 Inpainting`), và môi trường riêng trên Kaggle/Colab cho `AnyText` & `TextDiffuser`.
+- Python `3.10+` + gói hệ thống `libjpeg-dev` (bắt buộc trước khi build `jpeg2dct`: `sudo apt-get install -y libjpeg-dev`)
+- **PyTorch:** Server `RTX 5060 Ti` (kiến trúc Blackwell `sm_120`) yêu cầu **CUDA 12.8 (`cu128`)** *(không cài đè bản `torch==2.3.0+cu121` dùng cho laptop RTX 4060)*.
+- Thư viện chính: `albumentations==2.0.8`, `jpeg2dct==0.2.4`, `efficientnet_pytorch==0.7.1`, `einops==0.8.2`, `opencv-python-headless`, `scipy`, `tqdm`, `tensorboard`, `paddleocr`, `simple-lama-inpainting`, `diffusers` / `transformers` / `accelerate` (cho `SD-1.5 Inpainting`), và repo `AnyText` / `TextDiffuser`.
 
 ### 2.3. Chạy lại PoC kiểm chứng trên RTX 4060 (8GB VRAM)
 ```bash
@@ -66,7 +67,7 @@ group_def/
 | Squad | Thành viên | Nhánh Git phụ trách | Nhiệm vụ chính |
 | :--- | :--- | :--- | :--- |
 | **Squad 1 (Data & AI Synthesis)** | Thiết, Mỹ | `feat/data`, `docs/eda` | Khớp split `T-SROIE` theo ID `findit2` (`998/255/326`), chạy `LaMa` + `SD-1.5 Inpainting` & chuẩn bị mảnh `512×512` cho `AnyText`/`TextDiffuser`, Stress Test `QF 70/50`, tạo ~25–30 mẫu **Commercial AI (`GPT/Gemini/Canva`)**, EDA, Visual QA, hình 300 DPI (`PPE` vs `BG-SRM`) & Slide Deck. |
-| **Squad 2 (Model & Infra)** | Viết *(PM & Report Lead)*, Quag, Zang | `feat/model`, `feat/infra` | Viết `ds_hybrid.py` (60% `T-SROIE + LaMa + SD-1.5` / 40% `DocTamperV1`, `min_qf=65`), nâng cấp **`BG-SRM`** đối chiếu nền giấy `ocr_mask == 0` + `grad-ckpt`, chạy `AnyText`/`TextDiffuser` trên Kaggle `T4`, chạy `seg_char.py`, train DDP Mốc 0/1/2 trên **Server `2×RTX 4000 (8GB)`**, chủ biên Báo cáo chính. |
+| **Squad 2 (Model & Infra)** | Viết *(PM & Report Lead)*, Quag, Zang | `feat/model`, `feat/infra` | Viết `ds_hybrid.py` (60% `T-SROIE + LaMa + SD-1.5` / 40% `DocTamperV1`, `min_qf=65`), nâng cấp **`BG-SRM`** đối chiếu nền giấy `ocr_mask == 0` + `grad-ckpt`, chạy `AnyText`/`TextDiffuser` & `seg_char.py` trên Server **`RTX 5060 Ti 16GB`**, đã xong **Mốc 0**, train **Mốc 1/2/Ablation**, chủ biên Báo cáo chính. |
 | **Squad 3 (Benchmark & Academic)** | Zam, Kiều *(Pháp – Async)* | `feat/eval`, `docs/academic` | Lý thuyết Tần số cao/thấp & Generator Training Domain, chốt Metrics Protocol, viết `eval_metrics.py`, chạy Zero-shot **TruFor / DTD / ADCD-Net**, chấm điểm đủ **4 tập Test** cho Mốc 1/2/Ablation/Stress & Error Analysis. |
 
 ### Quy ước Làm việc trên Git
