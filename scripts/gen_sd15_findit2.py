@@ -43,7 +43,7 @@ from synth_common import (blend, boxes_to_mask, dilate, inner_feather, latent_co
 ROOT = Path(__file__).resolve().parents[1]
 DARK = 120
 RULE_RUN = 24          # a horizontal dark run this long inside the GT is a table rule, not a glyph
-DEFAULT_STRENGTH = 0.8
+DEFAULT_STRENGTH = 0.55  # chosen by the NB4-4 sweep 29/11 (KAGGLE_RUN_LOG #14)
 DEFAULT_STEPS = 30     # effective denoising steps = steps * strength
 
 

@@ -329,7 +329,20 @@ display(Image(filename="/kaggle/working/sweep/sweep_sheet.png", width=1000))
 **Sửa `STRENGTH` theo kết quả ô trên** (Claude/Thiết chốt). `gen_params.json` khóa cấu hình: nếu `OUT` còn ảnh sinh từ một cấu hình khác thì script **dừng**, không trộn.
 '''),
     ("code", '''
-STRENGTH = 0.8   # <- giá trị chọn từ sweep
+STRENGTH = 0.55  # <- chốt từ sweep 29/11: flag 1/10, không còn số bịa (KAGGLE_RUN_LOG #14)
+# Lưu bảng sweep vào qa/ rồi xóa ảnh sweep khỏi /kaggle/working: nếu để lại thì output có 5 thư mục sd15/test,
+# NB5 (--src auto) sẽ dừng vì thấy nhiều bản, và ảnh pilot cũng không được lẫn vào dataset.
+import shutil
+from pathlib import Path
+sw, keep = Path("/kaggle/working/sweep"), Path(OUT) / "qa" / "sweep"
+if sw.is_dir():
+    keep.mkdir(parents=True, exist_ok=True)
+    if (sw / "sweep_sheet.png").exists():
+        shutil.copy(sw / "sweep_sheet.png", keep)
+    for q in sw.glob("s*/qa/sd15_ink.jsonl"):
+        shutil.copy(q, keep / f"{q.parents[1].name}_ink.jsonl")
+    shutil.rmtree(sw)
+    print("[sweep] kept sheet + QA in", keep, "| removed", sw)
 !{PY} scripts/gen_sd15_findit2.py --findit2-root auto --manifest {MAN} --out {OUT} --strength {STRENGTH}
 !{PY} scripts/qa_synth.py --gen sd15 --out {OUT} --manifest {MAN} {PAIR}
 '''),

@@ -195,6 +195,18 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - QA mực mới (`rule_ink`): chỉ đường kẻ bảng trong ảnh gốc mới được coi là mực hợp lệ. Đã thử trên ảnh tổng hợp: glyph còn sót và số bịa bị flag, đường kẻ ngang/dọc được giữ.
   - `gen_params.json` khóa cấu hình theo thư mục output. Ảnh smoke cũ (strength 1.0, không có params) sẽ làm script **dừng**, không bị trộn vào dataset.
   - NB4 thêm bước sweep `strength` 1.0/0.85/0.7/0.55 trên cùng 10 mẫu, có bảng so sánh, trước khi chạy full.
+- **Kết quả sweep NB4-4 (cùng 10 mẫu test, `sweep_sheet.png`), chốt `strength = 0.55`:**
+
+  | strength | flag | mean dark | s/ảnh | Nhìn bằng mắt |
+  |---|---|---|---|---|
+  | 1.0 | 7/10 | 0.078 | 13.2 | Bịa số ở 6/10 mẫu (`5.00 SR`, `0.80`, `00.00`, `FAELLIZTN`, ký tự xoay) |
+  | 0.85 | 2/10 | 0.014 | 8.6 | Còn mờ `0.00` ở mẫu `…433533` |
+  | 0.7 | 2/10 | 0.012 | 6.5 | Vẫn còn `0.00` mờ ở `…433533` |
+  | **0.55** | **1/10** | **0.004** | **4.7** | Xóa sạch; chỉ còn vệt "2.35" rất mờ ở `…337872` (dark 0.003, dưới ngưỡng) |
+
+  - Mẫu còn bị flag ở mọi mức strength là `…268275`. Hộp GT (dòng `BANK ACC…` + 3px) cắt vào nửa dưới dòng chữ bên trên ("Goods Sold…"), nên SD vẽ lại nửa đó thành "Gnnde Sold". Đây là giới hạn của mask chứ không phải SD bịa chữ, và nhãn vẫn đúng.
+  - Không hạ strength dưới 0.55: thấp hơn nữa thì kết cấu vùng xóa sẽ chủ yếu là lớp màu+hạt giấy mình tô (thủ công), không còn là của SD. Ở 0.55, mức nhiễu ban đầu vẫn lớn, khoảng 16/30 bước khử nhiễu và VAE decode toàn vùng.
+  - Đã kiểm 10 mẫu; tỷ lệ flag của 800 mẫu sẽ được đo ở lần chạy full.
 - **Ghi cho báo cáo:** đây là bằng chứng trực tiếp cho luận điểm *Generator Training Domain*. SD-1.5 (LAION) không biết "xóa chữ khỏi hóa đơn" là gì; nó tái tạo phân phối chữ từ ngữ cảnh. Giữ ảnh contact sheet (`qa_nb5/sd15_contact_sheet.png`) làm hình cho Ch.4.
 
 ---
