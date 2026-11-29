@@ -30,7 +30,7 @@ data_synth/
   qa/            <gen>_report.json, <gen>_contact_sheet.png
 ```
 
-## Bộ dữ liệu đã phát hành — v1 (28/11/2026)
+## Bộ dữ liệu đã phát hành — v1 (28/11/2026) + v2 (29/11/2026: SD-1.5, JPEG stress)
 Dùng **đúng các version dưới đây** cho train và đánh giá, và ghi rõ trong báo cáo (Chương 3). Nếu ai chạy lại notebook, Kaggle tạo Version 2 với output **khác** → không trộn.
 
 | Notebook (Kaggle, private) | Version | Code (`feat/data`) | Nội dung output | Kết quả QA |
@@ -39,10 +39,12 @@ Dùng **đúng các version dưới đây** cho train và đánh giá, và ghi r
 | [nb02-lama](https://www.kaggle.com/code/mitepiccagole/nb02-lama) | 1 | `4d16255` | `lama/{train,val,test}/{images,masks,pristine}/` | `generated_ok` 1000/200/200, 0 lỗi, 0 cảnh báo |
 | [nb03-anytext](https://www.kaggle.com/code/mitepiccagole/nb03-anytext) | 1 | `944cbe9` | `anytext/test/{images,masks,pristine,raw}/` (175 replacement + 75 insertion) | `generated_ok` 250, 0 lỗi; 4 text chuẩn hóa NFKC (KAGGLE_RUN_LOG #13) |
 | [anytext-save](https://www.kaggle.com/code/mitepiccagole/anytext-save) | 1 | `739a295` (script tải) | `anytext_model/` — trọng số AnyText v1.1.3 từ ModelScope `damo/` (~7.5GB) | doctor đọc từ `/kaggle/input` (chỉ đọc): 11 PASS (#12) |
+| [nb04-sd15](https://www.kaggle.com/code/mitepiccagole/nb04-sd15) | 1 | `72056da` | `manifest_sd15.jsonl`, `sd15/{train,val,test}/{images,masks,pristine,raw}/`, `sd15/gen_params.json` (strength 0.55 + prefill giấy), `qa/sd15_ink.jsonl`, `qa/sweep/`, `sd15_textdemo/` | `generated_ok` 500/100/200, 0 lỗi; cặp LaMa 300/300; 12 mẫu flag mực (1.5%: 3 test, 9 train) (#14) |
+| [nb05-jpeg](https://www.kaggle.com/code/mitepiccagole/nb05-jpeg) | **3** (v1, v2 **không dùng**: v2 thiếu sd15) | `9474bde` | `data_synth_stress/{lama,sd15,anytext}/test_qf{70,50}/{images,pristine}/*.jpg` + `masks/*.png`, `stress_manifest.json` | 200/200/250 mỗi QF, 0 lỗi; bảng lượng tử + 4:2:0 đã kiểm từng file (#15) |
 
 **Lấy dữ liệu** (cần được chủ notebook thêm làm *Collaborator — Can view*):
 - Trên Kaggle: *Add Input → Notebooks* → tìm tên notebook → output nằm ở `/kaggle/input/notebooks/mitepiccagole/<notebook>/data_synth/`.
-- Về server/máy: `kaggle kernels output mitepiccagole/nb02-lama -p <thư-mục>` (tương tự `nb03-anytext`), dùng API token của chính mình (`~/.kaggle/kaggle.json`). Lệnh này lấy **version mới nhất** → kiểm tra trang notebook vẫn là Version 1.
+- Về server/máy: `kaggle kernels output mitepiccagole/nb02-lama -p <thư-mục>` (tương tự `nb03-anytext`), dùng API token của chính mình (`~/.kaggle/kaggle.json`). Lệnh này lấy **version mới nhất** → kiểm tra trên trang notebook rằng version mới nhất vẫn đúng là version ghi trong bảng.
 
 **Lưu ý khi dùng:**
 - Train: chỉ `lama/{train,val}` và `sd15/{train,val}` (`images + masks`). **Không** train trên `pristine/`, `raw/`, `sd15_textdemo/` hay bất cứ gì của `anytext/` (Test Set 2 = AI chưa thấy).
@@ -86,7 +88,7 @@ Các script tự dò dữ liệu trong `/kaggle/input` (`--findit2-root auto`, `
 - `--textdemo 10`: SD được yêu cầu **viết** số mới trên cùng crop/hộp với AnyText replacement → `sd15_textdemo/textdemo_sheet.png` (gốc | SD-1.5 | AnyText) cho Mỹ (CSV #21) và Kiều (Error Analysis).
 
 ### Notebook 05 — Stress Test JPEG QF 70 / 50 (Test Set 3, CSV #10)
-- CPU, ~2 phút. Add Input các notebook sinh dữ liệu (`nb02-lama`, `nb03-anytext`, sau này SD-1.5 / TextDiffuser / T-SROIE). `scripts/make_jpeg_stress.py --src auto` tự tìm mọi `<gen>/test/`.
+- CPU, ~2 phút. Add Input các notebook sinh dữ liệu (`nb02-lama`, `nb03-anytext`, `nb04-sd15`; sau này TextDiffuser / T-SROIE). NB5-3 chạy với `--require`: thiếu bộ nào thì dừng. `scripts/make_jpeg_stress.py --src auto` tự tìm mọi `<gen>/test/`.
 - Mỗi ảnh được nén **1 lần** từ PNG gốc ra file `.jpg` thật trên đĩa (không mô phỏng trong RAM): Pillow 10.3 ghim (venv `jpeg`), bảng lượng tử IJG chuẩn theo QF, 4:2:0, baseline. Script đọc lại từng file và kiểm tra định dạng, bảng lượng tử và subsampling.
 - **`pristine/` cũng được nén cùng QF.** Nếu chỉ nén ảnh giả, mô hình có thể phân biệt giả/thật nhờ định dạng file → AUC/FPR dưới nén vô nghĩa. Mask giữ PNG, chép nguyên từng byte.
 - Output: `data_synth_stress/<gen>/test_qf{70,50}/{images,pristine}/<id>.jpg` + `masks/<id>.png` + `stress_manifest.json`. Khi đánh giá, đưa thẳng file `.jpg` vào từng model, **không** chuyển lại sang PNG. Lưu ý cho Zam: `GeneralValDs` của ADCD-Net (`src/ds.py`, `jpeg_record=[100]`) giải mã ảnh rồi nén lại ở QF100 trước khi lấy DCT, nên nó thấy dấu vết nén trong điểm ảnh chứ **không** đọc bảng lượng tử QF70/50 của file. Muốn ADCD-Net dùng DCT gốc của file thì phải sửa loader. Đây là quyết định của Metrics Protocol, phải ghi rõ và áp dụng giống nhau cho mọi mô hình.

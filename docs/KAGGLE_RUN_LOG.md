@@ -217,7 +217,7 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - SD không viết đúng được mẫu nào: hoặc để trống (`C/N No`), hoặc chữ nhòe/sai ("3.50 → 1.38", "UDON@ 44.05 → SIT2QUIN sBIE"), hoặc thành khối vô nghĩa (dãy mã vạch).
   - AnyText viết đúng phần lớn, tuy khác font.
   - Hình `sd15_textdemo/textdemo_sheet.png` dùng cho Ch.3/Ch.4.
-- **Ghi cho báo cáo:** đây là bằng chứng trực tiếp cho luận điểm *Generator Training Domain*. SD-1.5 (LAION) không biết "xóa chữ khỏi hóa đơn" là gì; nó tái tạo phân phối chữ từ ngữ cảnh. Giữ ảnh contact sheet (`qa_nb5/sd15_contact_sheet.png`) làm hình cho Ch.4.
+- **Ghi cho báo cáo:** đây là bằng chứng trực tiếp cho luận điểm *Generator Training Domain*. SD-1.5 (LAION) không biết "xóa chữ khỏi hóa đơn" là gì; nó tái tạo phân phối chữ từ ngữ cảnh. Giữ ảnh contact sheet (`qa_nb4/sd15_contact_sheet.png`, bản strength 1.0) làm hình cho Ch.4.
 
 ---
 
@@ -227,6 +227,7 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - `make_jpeg_stress.py --src auto` coi mọi generator là tùy chọn, nên thiếu một bộ cũng không làm cell fail.
   - Vì sao không thấy sd15 thì chưa rõ: hoặc chưa Add Input `nb04-sd15`, hoặc version 1 của nb04 không có file output. Lần chạy tới sẽ in danh sách input để xác định.
 - **Cách sửa (commit này):** thêm `--require`. NB5-3 giờ gọi `--require lama sd15 anytext`: thiếu một bộ là dừng, in danh sách input đang gắn, không ghi file nào, nên không thể Save một version thiếu.
+- **Chạy lại (commit `9474bde`), 29/11:** sau khi Add Input lại nb04-sd15 v1, cả ba bộ đều được tìm thấy (`[auto] sd15: /kaggle/input/notebooks/mitepiccagole/nb04-sd15/data_synth/sd15/test`). Như vậy nb04-sd15 v1 có đủ output; lần trước chỉ là chưa gắn input. Kết quả: lama 200, sd15 200, anytext 250 (mỗi bộ có đủ images, pristine, masks ở cả QF70 và QF50), 0 lỗi, `[OK] all JPEG files verified`. Lưu thành nb05-jpeg Version 3.
 
 ---
 
