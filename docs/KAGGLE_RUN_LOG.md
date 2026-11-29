@@ -207,6 +207,16 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - Mẫu còn bị flag ở mọi mức strength là `…268275`. Hộp GT (dòng `BANK ACC…` + 3px) cắt vào nửa dưới dòng chữ bên trên ("Goods Sold…"), nên SD vẽ lại nửa đó thành "Gnnde Sold". Đây là giới hạn của mask chứ không phải SD bịa chữ, và nhãn vẫn đúng.
   - Không hạ strength dưới 0.55: thấp hơn nữa thì kết cấu vùng xóa sẽ chủ yếu là lớp màu+hạt giấy mình tô (thủ công), không còn là của SD. Ở 0.55, mức nhiễu ban đầu vẫn lớn, khoảng 16/30 bước khử nhiễu và VAE decode toàn vùng.
   - Đã kiểm 10 mẫu; tỷ lệ flag của 800 mẫu sẽ được đo ở lần chạy full.
+- **Chạy đủ NB4-5 (strength 0.55, commit `72056da`), 29/11:**
+  - 800/800 mẫu (500/100/200), 0 lỗi nặng, 0 cảnh báo.
+  - Kiểm tra cặp với LaMa đạt 300/300 (val + test).
+  - Phải thử lại seed ở 37 mẫu; **12 mẫu bị flag (1.5%)**: 3 test, 9 train.
+  - Tốc độ 3.93 s/ảnh, tổng khoảng 52 phút.
+  - Contact sheet: vùng xóa là giấy trơn, không còn số bịa nhìn thấy được.
+- **NB4-7 textdemo (SD-1.5 được yêu cầu viết `new_text`, strength 1.0):**
+  - SD không viết đúng được mẫu nào: hoặc để trống (`C/N No`), hoặc chữ nhòe/sai ("3.50 → 1.38", "UDON@ 44.05 → SIT2QUIN sBIE"), hoặc thành khối vô nghĩa (dãy mã vạch).
+  - AnyText viết đúng phần lớn, tuy khác font.
+  - Hình `sd15_textdemo/textdemo_sheet.png` dùng cho Ch.3/Ch.4.
 - **Ghi cho báo cáo:** đây là bằng chứng trực tiếp cho luận điểm *Generator Training Domain*. SD-1.5 (LAION) không biết "xóa chữ khỏi hóa đơn" là gì; nó tái tạo phân phối chữ từ ngữ cảnh. Giữ ảnh contact sheet (`qa_nb5/sd15_contact_sheet.png`) làm hình cho Ch.4.
 
 ---
