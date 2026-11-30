@@ -326,7 +326,7 @@ display(Image(filename="/kaggle/working/sweep/sweep_sheet.png", width=1000))
 '''),
     ("md", '''
 ## 3. Chạy đủ với `STRENGTH` đã chọn (800 mẫu, ~45–70 phút) → QA cuối (tỷ lệ gắn cờ → Limitations)
-**Sửa `STRENGTH` theo kết quả ô trên** (Claude/Thiết chốt). `gen_params.json` khóa cấu hình: nếu `OUT` còn ảnh sinh từ một cấu hình khác thì script **dừng**, không trộn.
+**Sửa `STRENGTH` theo kết quả ô trên** (Claude/Mỹ chốt). `gen_params.json` khóa cấu hình: nếu `OUT` còn ảnh sinh từ một cấu hình khác thì script **dừng**, không trộn.
 '''),
     ("code", '''
 STRENGTH = 0.55  # <- chốt từ sweep 29/11: flag 1/10, không còn số bịa (KAGGLE_RUN_LOG #14)
@@ -494,7 +494,7 @@ for g, s in CONFIGS:
 '''),
     ("md", '''
 ## 5. Chạy đủ 250 mẫu với cấu hình đã chọn (~10–20 phút) → QA cặp + OCR
-**Sửa `GUIDANCE, STEPS` theo kết quả ô 3–4** (Claude/Thiết chốt). `gen_params.json` khóa cấu hình.
+**Sửa `GUIDANCE, STEPS` theo kết quả ô 3–4** (Claude/Mỹ chốt). `gen_params.json` khóa cấu hình.
 '''),
     ("code", '''
 GUIDANCE, STEPS = 2.5, 20   # <- chốt sau pilot

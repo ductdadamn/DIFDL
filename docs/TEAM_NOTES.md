@@ -1,4 +1,4 @@
-# Lưu ý bàn giao từ phần Dữ liệu tổng hợp (Thiết) cho từng người
+# Lưu ý bàn giao từ phần Dữ liệu tổng hợp (Mỹ) cho từng người
 
 Cập nhật mỗi khi có phát hiện mới. Nguồn chi tiết: [DATA_SYNTH.md](DATA_SYNTH.md) (version Kaggle được dùng, quy ước) và [KAGGLE_RUN_LOG.md](KAGGLE_RUN_LOG.md) (lỗi và cách sửa, đánh số #).
 Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
@@ -8,7 +8,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
 - [ ] **SD-1.5 xóa chữ:** ở `strength=1.0`, SD viết lại chữ lấy từ ngữ cảnh thay vì xóa (7/10 mẫu). Cách khắc phục: tô vùng GT bằng màu và hạt giấy trước, rồi chạy `strength=0.55` (chốt bằng sweep). Kết quả: 1.5% mẫu bị flag (#14). Cần ghi vào Ch.3 và Limitations.
 - [ ] **Cập nhật CSV:**
   - tên script thật (`gen_lama_findit2.py`, `gen_sd15_findit2.py`, `make_jpeg_stress.py`, `prepare_tsroie.py`);
-  - #8 AnyText/TextDiffuser chuyển cho Thiết;
+  - toàn bộ dữ liệu tổng hợp (#7 LaMa/SD-1.5, #8 AnyText/TextDiffuser, #10 JPEG, split T-SROIE) giờ do **Mỹ** làm; CSV và `AGENTS.md` mục 6 vẫn ghi Thiết;
   - #10 đã xong (nb05-jpeg v4).
 - [ ] **PR `feat/data` → main** chờ Viết review.
 - [ ] Ai cần dữ liệu trên Kaggle thì phải được thêm làm *Collaborator (Can view)* cho các notebook nb01–nb06.
@@ -33,7 +33,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
 - [ ] **Test Set 2:** `textdiffuser/test` (nb07) ghép cặp 1–1 với `anytext/test` qua `pair_id` (cùng crop, hộp, chữ). Báo F1 riêng từng generator và tách theo `op`. Mask TD-2 rộng hơn mask AnyText tối đa 4px (lưới tọa độ của TD-2). Có tỷ lệ OCR viết đúng của cả hai (`qa/*_ocr_summary.json`), dùng để phân tích lỗi khi mô hình bỏ sót.
 - [ ] 12 mẫu SD-1.5 bị flag mực (`qa/sd15_ink.jsonl`, 3 mẫu ở test). Có thể báo F1 cả khi có và khi bỏ các mẫu này.
 
-## Mỹ (Visual QA, hình, slide)
+## Mỹ (chính mình: Visual QA, hình, slide — việc tự làm, không phải báo)
 - [ ] **Hình có sẵn:**
   - `sd15_textdemo/textdemo_sheet.png` (gốc | SD-1.5 | AnyText): SD không viết được chữ (CSV #21);
   - contact sheet SD ở strength 1.0, cho thấy SD bịa ra số (hình Ch.4);
@@ -46,4 +46,4 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
   - khi được yêu cầu viết, SD-1.5 ra chữ nhòe hoặc sai, còn AnyText viết đúng phần lớn (#14).
 
 ## Zang (server, train DDP)
-- [ ] AnyText/TextDiffuser trên Kaggle giờ do Thiết chạy. Zang chỉ cần tải output về server: `kaggle kernels output mitepiccagole/<nb> -p ...`, lấy **đúng version** ghi trong DATA_SYNTH.
+- [ ] AnyText/TextDiffuser trên Kaggle giờ do Mỹ chạy. Zang chỉ cần tải output về server: `kaggle kernels output mitepiccagole/<nb> -p ...`, lấy **đúng version** ghi trong DATA_SYNTH.
