@@ -123,7 +123,7 @@ ensure_synth_env() {
         "accelerate>=0.25" \
         "safetensors" \
         "huggingface_hub>=0.20" \
-        "Pillow>=10.0,<12" \
+        "Pillow>=9.5.0,<10.0.0" \
         "numpy<2.0" \
         "scipy" \
         "tqdm"
