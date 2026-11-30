@@ -51,11 +51,11 @@ check_window() {
     now_hm="$(date +%H:%M)"
     if [ "${IGNORE_WINDOW}" -eq 0 ] && [ "$((10#${now_h}))" -ge "${STOP_HOUR}" ]; then
         if [ -t 0 ]; then
-            read -r -p "[WINDOW] Hien tai la ${now_hm} (>= ${STOP_HOUR}:00). Ban co quyen chay qua gio khong? [y/N]: " ans
+            read -r -p "[WINDOW] Current time is ${now_hm} (>= ${STOP_HOUR}:00). Do you have permission to run overtime? [y/N]: " ans
             case "${ans}" in
                 y|Y|yes|YES)
                     IGNORE_WINDOW=1
-                    echo "[OK] Da cap quyen chay qua ${STOP_HOUR}:00 cho phien nay."
+                    echo "[OK] Overtime permission granted for this session (past ${STOP_HOUR}:00)."
                     return 0
                     ;;
             esac
