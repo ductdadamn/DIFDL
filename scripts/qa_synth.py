@@ -29,7 +29,7 @@ from synth_common import CROP, dilate, read_jsonl, receipt_id, sample_paths
 ROOT = Path(__file__).resolve().parents[1]
 # outside-band tolerance: LaMa and SD-1.5 (inner feather) are bit-exact outside the GT; AnyText has a Gaussian
 # band outside the GT (grow 3 + ~3 sigma)
-OUTSIDE_GROW = {"lama": 0, "sd15": 0, "anytext": 14}
+OUTSIDE_GROW = {"lama": 0, "sd15": 0, "anytext": 14, "textdiffuser": 14}
 
 
 def load(p: Path, mode="RGB"):
@@ -51,7 +51,7 @@ def contact_sheet(rows, path: Path, cell=256):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gen", choices=["lama", "sd15", "anytext"], required=True)
+    ap.add_argument("--gen", choices=["lama", "sd15", "anytext", "textdiffuser"], required=True)
     ap.add_argument("--out", type=Path, default=ROOT / "data_synth")
     ap.add_argument("--manifest", type=Path, default=None)
     ap.add_argument("--sheet-n", type=int, default=24, help="rows in the contact sheet")
@@ -118,8 +118,8 @@ def main():
                     hard["pair_differs_from_lama"].append(e["id"])
                 n_pair += 1
             extra["paired_checked"] = n_pair
-    if args.gen == "anytext" and any(e["split"] != "test" for e in entries):
-        hard["anytext_outside_test"].append("manifest contains non-test AnyText rows")
+    if args.gen in ("anytext", "textdiffuser") and any(e["split"] != "test" for e in entries):
+        hard[f"{args.gen}_outside_test"].append(f"manifest contains non-test {args.gen} rows")
 
     rng = np.random.default_rng(args.seed)
     pick = rng.choice(len(ok_entries), size=min(args.sheet_n, len(ok_entries)), replace=False) if ok_entries else []
