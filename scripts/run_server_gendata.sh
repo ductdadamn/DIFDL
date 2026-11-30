@@ -24,8 +24,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 if [ -z "${WORKSPACE_ROOT:-}" ]; then
-    if [[ "${REPO_ROOT}" == /workspace/* ]]; then
-        WORKSPACE_ROOT="$(cd "${REPO_ROOT}/.." && pwd)"
+    PARENT_DIR="$(cd "${REPO_ROOT}/.." && pwd)"
+    if [[ "${REPO_ROOT}" == /workspace/* ]] || [[ "${REPO_ROOT}" == */workspaces/* ]] || [ -d "${PARENT_DIR}/envs" ]; then
+        WORKSPACE_ROOT="${PARENT_DIR}"
     else
         WORKSPACE_ROOT="/workspace/difdl_ds"
     fi
@@ -81,7 +82,11 @@ check_difdl_py() {
 
 step_download() {
     echo "=== [1/4] Downloading Kaggle outputs (owner: ${KAGGLE_USER}) ==="
-    if ! command -v kaggle >/dev/null 2>&1; then
+    KAGGLE_BIN="$(command -v kaggle || true)"
+    if [ -z "${KAGGLE_BIN}" ] && [ -x "${WORKSPACE_ROOT}/envs/difdl/bin/kaggle" ]; then
+        KAGGLE_BIN="${WORKSPACE_ROOT}/envs/difdl/bin/kaggle"
+    fi
+    if [ -z "${KAGGLE_BIN}" ]; then
         echo "[ERROR] 'kaggle' CLI not found. Install in main env: ${WORKSPACE_ROOT}/envs/difdl/bin/pip install kaggle"
         echo "        And place your API token at ~/.kaggle/kaggle.json (chmod 600)."
         exit 1
@@ -100,7 +105,7 @@ step_download() {
         OUT_SUB="${KAGGLE_DL_DIR}/${nb}"
         mkdir -p "${OUT_SUB}"
         echo ">>> Pulling ${KAGGLE_USER}/${nb} -> ${OUT_SUB}"
-        kaggle kernels output "${KAGGLE_USER}/${nb}" -p "${OUT_SUB}"
+        "${KAGGLE_BIN}" kernels output "${KAGGLE_USER}/${nb}" -p "${OUT_SUB}"
 
         # Sync extracted data_synth/ and data_synth_stress/ into repo root
         if [ -d "${OUT_SUB}/data_synth" ]; then

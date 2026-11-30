@@ -14,8 +14,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 if [ -z "${WORKSPACE_ROOT:-}" ]; then
-    if [[ "${REPO_ROOT}" == /workspace/* ]]; then
-        WORKSPACE_ROOT="$(cd "${REPO_ROOT}/.." && pwd)"
+    PARENT_DIR="$(cd "${REPO_ROOT}/.." && pwd)"
+    if [[ "${REPO_ROOT}" == /workspace/* ]] || [[ "${REPO_ROOT}" == */workspaces/* ]] || [ -d "${PARENT_DIR}/envs" ]; then
+        WORKSPACE_ROOT="${PARENT_DIR}"
     else
         WORKSPACE_ROOT="/workspace/difdl_ds"
     fi
