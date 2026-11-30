@@ -11,7 +11,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
   - toàn bộ dữ liệu tổng hợp (#7 LaMa/SD-1.5, #8 AnyText/TextDiffuser, #10 JPEG, split T-SROIE) giờ do **Mỹ** làm; CSV và `AGENTS.md` mục 6 vẫn ghi Thiết;
   - #10 đã xong (nb05-jpeg v5, có cả TextDiffuser).
 - [ ] **PR `feat/data` → main** chờ Viết review.
-- [ ] Dữ liệu được phát hành thành **một Dataset private** `difdl-synth-v2`, kèm `SHA256SUMS` ([DATASET_RELEASE.md](DATASET_RELEASE.md)). Chỉ share dataset này (Can view), không public notebook hay dataset.
+- [ ] Dữ liệu đã phát hành (30/11): **Dataset private** `mitepiccagole/difdl-synth-v2` **v1**, gồm 2 tar kèm `SHA256SUMS`; mã `RELEASE.json` = `25e3441f…` ([DATASET_RELEASE.md](DATASET_RELEASE.md)). Đây là nguồn dữ liệu duy nhất cho train và eval. Chỉ share dataset này (Can view), không public notebook hay dataset.
 
 ## Quag (`src/ds_hybrid.py`, BG-SRM)
 - [ ] **Dữ liệu train:**

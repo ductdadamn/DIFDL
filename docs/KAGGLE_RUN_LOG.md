@@ -289,6 +289,7 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - Dataset tạo từ output chỉ có vài file nên ổn định hơn, tải về cũng nhanh hơn.
   - Bản phát hành vẫn là nb08 v1, tar chỉ là cách vận chuyển.
 - **Lưu ý:** một session nháp chạy lại NB8-2 sẽ tạo `RELEASE.json` mới (khác `created_utc`) nên mã khác. Mã chuẩn là của **Version 1** đã lưu, lấy từ tab Output.
+- **Kết quả (nb09-pack v1, 30/11):** nguồn `[OK] all 19326 files match`, 2 tar (1.38 GB + 0.12 GB), mọi file trong tar khớp, `sha256sum -c TARS.sha256` OK. Tạo Dataset `difdl-synth-v2` từ output **thành công ngay lần đầu** (Dataset v1).
 - **Bài học:** đừng phát hành hàng chục nghìn file lẻ qua giao diện web. Đóng gói thành ít file lớn, kèm checksum cho cả tar lẫn nội dung bên trong.
 
 ---
