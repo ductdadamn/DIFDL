@@ -9,7 +9,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
 - [ ] **Cập nhật CSV:**
   - tên script thật (`gen_lama_findit2.py`, `gen_sd15_findit2.py`, `make_jpeg_stress.py`, `prepare_tsroie.py`);
   - toàn bộ dữ liệu tổng hợp (#7 LaMa/SD-1.5, #8 AnyText/TextDiffuser, #10 JPEG, split T-SROIE) giờ do **Mỹ** làm; CSV và `AGENTS.md` mục 6 vẫn ghi Thiết;
-  - #10 đã xong (nb05-jpeg v4).
+  - #10 đã xong (nb05-jpeg v5, có cả TextDiffuser).
 - [ ] **PR `feat/data` → main** chờ Viết review.
 - [ ] Dữ liệu được phát hành thành **một Dataset private** `difdl-synth-v2`, kèm `SHA256SUMS` ([DATASET_RELEASE.md](DATASET_RELEASE.md)). Chỉ share dataset này (Can view), không public notebook hay dataset.
 
@@ -26,7 +26,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
   - `lama/test` và `sd15/test` là **cặp**: cùng crop và mask, nối theo `pair_id`, dùng chung `pristine/`. Khi tính AUC/FPR gộp, mỗi pristine chỉ tính **một lần**.
 - [ ] **FPR** đo trên 183 ảnh sạch `findit2/test`. T-SROIE không có pristine.
 - [ ] **AnyText:** báo tách theo `op` (replacement / insertion) cùng với số tổng.
-- [ ] **Stress (nb05-jpeg v4):**
+- [ ] **Stress (nb05-jpeg v5):**
   - đưa thẳng file `.jpg` vào model, không chuyển sang PNG;
   - `GeneralValDs` (`jpeg_record=[100]`) nén lại ở QF100 trước khi lấy DCT, nên nó **không** đọc được bảng lượng tử QF70/50 của file. Cần quyết định trong Metrics Protocol và áp dụng như nhau cho mọi model;
   - T-SROIE là **nén lần 2** (QF95 → 70/50), báo riêng.

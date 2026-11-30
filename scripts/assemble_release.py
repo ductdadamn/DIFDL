@@ -21,6 +21,8 @@ import filecmp
 import json
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,6 +50,7 @@ def main():
     ap.add_argument("--input-root", type=Path, default=Path("/kaggle/input"))
     ap.add_argument("--expect", nargs="+", required=True, help="slug=version for every notebook that must be attached")
     ap.add_argument("--with-ocr-cache", action="store_true")
+    ap.add_argument("--workers", type=int, default=16)
     args = ap.parse_args()
     expect = dict(x.split("=", 1) for x in args.expect)
     excl = EXCLUDE_DIRS - ({"ocr_cache"} if args.with_ocr_cache else set())
@@ -60,23 +63,41 @@ def main():
     if args.out.exists() and any(args.out.iterdir()):
         raise SystemExit(f"[STOP] {args.out} is not empty - a release is built once, into an empty folder")
 
-    origin, conflicts, per_src = {}, [], Counter()
-    for slug, dirs in src.items():
-        for d in dirs:
+    # 1) plan (cheap, serial): first notebook (sorted slug order) that has a path is its origin
+    origin, plan, dups, per_src = {}, [], [], Counter()
+    for slug in sorted(src):
+        for d in src[slug]:
             for f in sorted(p for p in d.rglob("*") if p.is_file()):
                 rel_in = f.relative_to(d)
                 if set(rel_in.parts[:-1]) & excl:
                     continue
                 rel = Path(d.name) / rel_in
-                dst = args.out / rel
-                if dst.exists():
-                    if not filecmp.cmp(f, dst, shallow=False):
-                        conflicts.append(f"{rel}: {origin[rel]} != {slug}")
+                if rel in origin:
+                    dups.append((f, rel, slug))
                     continue
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(f, dst)
                 origin[rel] = slug
+                plan.append((f, args.out / rel))
                 per_src[slug] += 1
+    print(f"[plan] {len(plan)} files to copy, {len(dups)} duplicates to compare "
+          f"({', '.join(f'{s}={n}' for s, n in sorted(per_src.items()))})", flush=True)
+    for dst in {dst.parent for _, dst in plan}:
+        dst.mkdir(parents=True, exist_ok=True)
+
+    # 2) copy in parallel: /kaggle/input is network-backed, many small files -> threads help a lot
+    t0, done = time.time(), 0
+    with ThreadPoolExecutor(args.workers) as ex:
+        for _ in ex.map(lambda job: shutil.copy2(*job), plan):
+            done += 1
+            if done % 2000 == 0 or done == len(plan):
+                el = time.time() - t0
+                print(f"  copied {done}/{len(plan)}  {el/60:.1f} min  ETA {el/done*(len(plan)-done)/60:.1f} min", flush=True)
+
+    # 3) a file present in two notebooks must be byte-identical
+    def differs(job):
+        f, rel, slug = job
+        return None if filecmp.cmp(f, args.out / rel, shallow=False) else f"{rel}: {origin[rel]} != {slug}"
+    with ThreadPoolExecutor(args.workers) as ex:
+        conflicts = [c for c in ex.map(differs, dups) if c]
     if conflicts:
         raise SystemExit("[STOP] same file, different content in two notebooks:\n  " + "\n  ".join(conflicts[:20]))
 
@@ -98,6 +119,7 @@ def main():
     print(json.dumps(release["sources"], indent=1))
     for (k, s), n in sorted(folders.items()):
         print(f"   {k:40s} {n:7d} files  <- {s}")
+    print(f"[hash] SHA256SUMS ...", flush=True)
     make_sums(args.out, 8)
 
 

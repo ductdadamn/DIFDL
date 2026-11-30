@@ -257,6 +257,19 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - `qa_synth`: 0 lỗi nặng; kiểm tra cặp AnyText đạt 249/249 (pristine trùng, mask TD-2 chứa mask AnyText).
   - OCR viết đúng: TD-2 69.1% (replacement 62.6%, insertion 84.0%), AnyText 40.8% (38.3% / 46.7%). Mốc OCR trên ảnh gốc là 88.5%.
 
+
+## #17 — NB8-2 (release), 30/11/2026: chạy hơn 25 phút, không in gì
+- **Triệu chứng:** NB8-2 chạy hơn 25 phút mà không in dòng nào, trong khi hướng dẫn ghi "~5–10 phút".
+- **Nguyên nhân:**
+  - Không phải lỗi tên notebook. Đường dẫn input dùng slug có gạch nối (`/kaggle/input/notebooks/mitepiccagole/nb02-lama/...`). Tên hiển thị trên giao diện có thể dùng gạch dưới, nhưng script so theo slug. Nếu lệch, script đã dừng ngay với `[STOP] attached notebook outputs ... != expected`.
+  - Script chép tuần tự hàng chục nghìn file PNG (vài GB) từ `/kaggle/input`. Ổ này là ổ mạng nên mỗi file nhỏ tốn thời gian chờ.
+  - Script không in tiến độ, và con số ước lượng trong hướng dẫn quá lạc quan.
+- **Cách sửa (commit này):**
+  - `assemble_release.py` lập danh sách trước (in `[plan] N files`), rồi chép song song bằng 16 thread, in tiến độ và ETA mỗi 2000 file.
+  - Bước so file trùng cũng chạy song song.
+  - Ước lượng trong NB8 sửa thành ~20–40 phút.
+- **Phát hiện kèm theo:** nb04-sd15 trên Kaggle đã có **Version 2**, trong khi bảng phát hành và mọi QA (#14, cặp LaMa 300/300, nb05) đều dựa trên v1. Phải xác nhận v2 là gì trước khi phát hành (xem TEAM_NOTES, mục Mỹ).
+
 ---
 
 ## Rủi ro còn mở (chưa kiểm chứng trên Kaggle)
