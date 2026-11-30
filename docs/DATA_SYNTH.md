@@ -41,6 +41,7 @@ Dùng **đúng các version dưới đây** cho train và đánh giá, và ghi r
 | [anytext-save](https://www.kaggle.com/code/mitepiccagole/anytext-save) | 1 | `739a295` (script tải) | `anytext_model/` — trọng số AnyText v1.1.3 từ ModelScope `damo/` (~7.5GB) | doctor đọc từ `/kaggle/input` (chỉ đọc): 11 PASS (#12) |
 | [nb04-sd15](https://www.kaggle.com/code/mitepiccagole/nb04-sd15) | 1 | `72056da` | `manifest_sd15.jsonl`, `sd15/{train,val,test}/{images,masks,pristine,raw}/`, `sd15/gen_params.json` (strength 0.55 + prefill giấy), `qa/sd15_ink.jsonl`, `qa/sweep/`, `sd15_textdemo/` | `generated_ok` 500/100/200, 0 lỗi; cặp LaMa 300/300; 12 mẫu flag mực (1.5%: 3 test, 9 train) (#14) |
 | [nb06-tsroie](https://www.kaggle.com/code/mitepiccagole/nb06-tsroie) | 1 | `a317f1d` | `splits/tsroie_{train,val,test}.txt`, `tsroie/{train,val,test}/{images,masks}/` (chép nguyên byte từ dataset private `mitepiccagole/t-sroie-test`), `qa/tsroie_report.json` | 998/255/326, 0 orphan, 0 lỗi; `findit2_clean_*` trùng khớp nb01; ảnh gốc đều JPEG QF95 4:2:0 512×512; 17 mask không nhị phân hoàn toàn (ngưỡng 127) |
+| [nb07-textdiffuser](https://www.kaggle.com/code/mitepiccagole/nb07-textdiffuser) | 1 | `15bc1d1` (code `9f97b24`) | `manifest_textdiffuser.jsonl`, `textdiffuser/test/{images,masks,pristine,raw}/` (TD-2, guidance 2.5 / 20 steps), `qa/textdiffuser_*`, `qa/anytext_ocr*`, `qa/sweep_td2/`, `qa/td2_vs_anytext_sheet.png` | 249/250 (1 bỏ qua: `6×` có ký tự ngoài ASCII), 0 lỗi; cặp AnyText 249/249; OCR viết đúng: TD-2 69.1% / AnyText 40.8% (#16) |
 | [nb05-jpeg](https://www.kaggle.com/code/mitepiccagole/nb05-jpeg) | **4** (v1–v3 **không dùng**: v2 thiếu sd15, v3 thiếu tsroie) | `a317f1d` | `data_synth_stress/{lama,sd15,anytext,tsroie}/test_qf{70,50}/{images,pristine}/*.jpg` + `masks/*.png`, `stress_manifest.json` | 200/200/250/326 mỗi QF, 0 lỗi; bảng lượng tử + 4:2:0 đã kiểm từng file; T-SROIE = nén lần 2 (QF95 → 70/50), không có `pristine` |
 
 **Lấy dữ liệu** (cần được chủ notebook thêm làm *Collaborator — Can view*):
@@ -110,6 +111,14 @@ Các script tự dò dữ liệu trong `/kaggle/input` (`--findit2-root auto`, `
   - Prompt gồm caption, rồi `l t r b` (tọa độ trên lưới 128 = pixel/4), rồi mỗi ký tự là một token `[c]`.
   - Chỉ hỗ trợ ASCII in được. Chữ có ký tự khác, hoặc prompt dài hơn 77 token, bị **bỏ qua và ghi lại** trong `qa/textdiffuser_skipped.jsonl` thay vì cắt bớt âm thầm như demo.
 - **GT và ghép:** GT là hình chữ nhật TD-2 thực sự vẽ lại (hộp nới ra ngoài theo lưới 4px, luôn chứa GT của AnyText). Ghép mềm 3px ra ngoài GT giống AnyText. `qa_synth.py --pair-root` kiểm tra pristine trùng với AnyText và mask TD-2 chứa mask AnyText.
+- **Kết quả v1 (OCR đọc lại, khớp chính xác sau khi chuẩn hóa; OCR đọc ảnh gốc chỉ đúng 88.5%, nên đây là cận dưới):**
+
+  | | replacement | insertion | tất cả |
+  |---|---|---|---|
+  | TextDiffuser-2 (249) | 62.6% (CER 0.138) | 84.0% (CER 0.025) | **69.1%** |
+  | AnyText (250) | 38.3% (CER 0.295) | 46.7% (CER 0.157) | **40.8%** |
+
+  TD-2 viết đúng chữ nhiều hơn hẳn AnyText trên cùng vùng. Nhìn bằng mắt, chữ TD-2 thường **đậm và sắc hơn** chữ in nhiệt xung quanh. AnyText hay ra chữ mờ, sai font, đôi khi có màu (đỏ, tím). Cả hai đều lộ dấu vết nhìn thấy được. Ghi vào Error Analysis và Limitations.
 - **Pilot:** thử 3 cấu hình (guidance, steps) = (2.5, 20) mặc định demo, (2.5, 50), (7.5, 50) trên 12 mẫu, xem bảng phóng to và kết quả OCR rồi chốt. `gen_params.json` khóa cấu hình. Bảng pilot được lưu ở `qa/sweep_td2/`.
 - **OCR đọc lại** (`ocr_text_check.py`, PaddleOCR giống nb01) trên dải quanh hộp, chạy cho cả TD-2 và **cả 250 mẫu AnyText**:
   - đo tỷ lệ viết đúng `new_text` (khớp chính xác và CER), tách theo `op`;

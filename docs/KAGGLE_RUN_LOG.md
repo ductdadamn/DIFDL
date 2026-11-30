@@ -252,6 +252,10 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - Test Set 2 cần ảnh giả **trông thật**. Cấu hình 7.5 cho chữ đậm và màu lạ, khiến ảnh giả dễ bị phát hiện chỉ vì kiểu chữ.
   - Đây là mặc định chính thức của demo inpainting TD-2, dễ bảo vệ hơn tham số tự chỉnh, và nhanh gấp 2.3 lần.
 - **Ghi cho báo cáo:** trên cùng 12 mẫu, AnyText viết sai nhiều hơn TD-2 (`21/01/2016`, `BM192.51`, `$4.50`, `3 46`). Số chính thức lấy từ OCR của đủ 250 cặp sau khi chạy xong.
+- **Chạy đủ (nb07-textdiffuser v1, Save & Run All):**
+  - 249/250 mẫu, 3.7 s/ảnh, khoảng 15 phút. Mẫu bị bỏ là `td2_rep_test_X51008099088_03` (chữ `6×`, có dấu × ngoài ASCII). Có 5 chữ được chuẩn hóa NFKC.
+  - `qa_synth`: 0 lỗi nặng; kiểm tra cặp AnyText đạt 249/249 (pristine trùng, mask TD-2 chứa mask AnyText).
+  - OCR viết đúng: TD-2 69.1% (replacement 62.6%, insertion 84.0%), AnyText 40.8% (38.3% / 46.7%). Mốc OCR trên ảnh gốc là 88.5%.
 
 ---
 

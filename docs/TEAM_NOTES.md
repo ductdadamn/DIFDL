@@ -30,7 +30,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
   - đưa thẳng file `.jpg` vào model, không chuyển sang PNG;
   - `GeneralValDs` (`jpeg_record=[100]`) nén lại ở QF100 trước khi lấy DCT, nên nó **không** đọc được bảng lượng tử QF70/50 của file. Cần quyết định trong Metrics Protocol và áp dụng như nhau cho mọi model;
   - T-SROIE là **nén lần 2** (QF95 → 70/50), báo riêng.
-- [ ] **Test Set 2:** `textdiffuser/test` (nb07) ghép cặp 1–1 với `anytext/test` qua `pair_id` (cùng crop, hộp, chữ). Báo F1 riêng từng generator và tách theo `op`. Mask TD-2 rộng hơn mask AnyText tối đa 4px (lưới tọa độ của TD-2). Có tỷ lệ OCR viết đúng của cả hai (`qa/*_ocr_summary.json`), dùng để phân tích lỗi khi mô hình bỏ sót.
+- [ ] **Test Set 2:** `textdiffuser/test` (nb07 v1, **249** mẫu, thiếu cặp của `anytext_rep_test_X51008099088_03`) ghép cặp 1–1 với `anytext/test` qua `pair_id` (cùng crop, hộp, chữ). Báo F1 riêng từng generator và tách theo `op`. Mask TD-2 rộng hơn mask AnyText tối đa 4px (lưới tọa độ của TD-2). Có tỷ lệ OCR viết đúng của cả hai (`qa/*_ocr_summary.json`), dùng để phân tích lỗi khi mô hình bỏ sót.
 - [ ] 12 mẫu SD-1.5 bị flag mực (`qa/sd15_ink.jsonl`, 3 mẫu ở test). Có thể báo F1 cả khi có và khi bỏ các mẫu này.
 
 ## Mỹ (chính mình: Visual QA, hình, slide — việc tự làm, không phải báo)
@@ -44,6 +44,8 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
 - [ ] **Bằng chứng Generator Training Domain:**
   - SD-1.5 (LAION) ở strength 1.0 tái tạo chữ từ ngữ cảnh thay vì xóa;
   - khi được yêu cầu viết, SD-1.5 ra chữ nhòe hoặc sai, còn AnyText viết đúng phần lớn (#14).
+
+- [ ] **Test Set 2:** TD-2 viết đúng chữ ở 69% mẫu, AnyText chỉ 41% (OCR, cùng vùng). Khác biệt về *chất lượng sinh ảnh* là một biến cần tính đến khi so độ khó phát hiện giữa hai generator. Chữ TD-2 đậm và sắc hơn chữ in nhiệt; AnyText hay mờ, sai font, có màu.
 
 ## Zang (server, train DDP)
 - [ ] AnyText/TextDiffuser trên Kaggle giờ do Mỹ chạy. **Không** tải từng notebook bằng `kaggle kernels output` (lệnh này luôn lấy version mới nhất). Tải Dataset private `mitepiccagole/difdl-synth-v2`, rồi chạy `scripts/data_checksums.py verify` theo [DATASET_RELEASE.md](DATASET_RELEASE.md) mục B (áp dụng cho cả Quag và Zam).
