@@ -364,8 +364,9 @@ NB5 = build(5, [
     ("md", """
 # 05 — Stress Test JPEG QF 70 / 50 (Test Set 3, CSV #10) — CPU, ~2 phút
 **Settings:** Accelerator = **None** (CPU), Internet = On.
-**Add Input** (Your Work → Notebooks): **nb02-lama** và **nb03-anytext** (sau này thêm notebook SD-1.5 / TextDiffuser / T-SROIE).
-Không cần findit2.
+**Add Input** (Your Work → Notebooks): **nb02-lama**, **nb03-anytext**, **nb04-sd15**, **nb06-tsroie** (sau này thêm TextDiffuser).
+Không cần findit2, không cần dataset T-SROIE gốc (nb06-tsroie đã có `tsroie/test`).
+T-SROIE vốn đã là JPEG → bản QF70/50 của nó là **nén lần 2** (manifest ghi ở `sources`), báo kết quả riêng.
 Mỗi bộ `<gen>/test` được nén **1 lần** từ PNG ra file `.jpg` thật (Pillow 10.3 ghim, 4:2:0). `pristine/` cũng được nén
 (để AUC/FPR không phân biệt được giả/thật chỉ nhờ định dạng). Mask giữ PNG, chép nguyên.
 Output: `/kaggle/working/data_synth_stress/<gen>/test_qf{70,50}/{images,pristine,masks}/` + `stress_manifest.json`.
@@ -378,10 +379,10 @@ PY = "/tmp/venv_jpeg/bin/python"
 """),
     ("code", """
 # --require: dừng hẳn nếu thiếu một bộ (đã từng lặng lẽ [skip] sd15 rồi vẫn Save Version thiếu - KAGGLE_RUN_LOG #15)
-!{PY} scripts/make_jpeg_stress.py --src auto --out /kaggle/working/data_synth_stress --require lama sd15 anytext
+!{PY} scripts/make_jpeg_stress.py --src auto --out /kaggle/working/data_synth_stress --require lama sd15 anytext tsroie
 """),
     ("code", """
-# Xem 1 mẫu mỗi bộ: PNG gốc | QF70 | QF50 (phóng to 2x một góc 128px để thấy block 8x8)
+# Xem 1 mẫu mỗi bộ: ảnh nguồn (PNG, T-SROIE là JPG) | QF70 | QF50 (phóng to 2x một góc 128px để thấy block 8x8)
 import json, matplotlib.pyplot as plt
 from pathlib import Path
 from PIL import Image
@@ -391,11 +392,45 @@ gens = sorted({k.split("/")[0] for k in man["sets"]})
 fig, ax = plt.subplots(len(gens), 3, figsize=(9, 3 * len(gens)), squeeze=False)
 for r, g in enumerate(gens):
     jp = sorted((OUT / g / "test_qf70" / "images").glob("*.jpg"))[0]
-    src = next(Path("/kaggle/input").rglob(f"{g}/test/images/{jp.stem}.png"))
-    for c, (t, f) in enumerate([("PNG", src), ("QF70", jp), ("QF50", OUT / g / "test_qf50" / "images" / jp.name)]):
+    src = next(Path("/kaggle/input").rglob(f"{g}/test/images/{jp.stem}.*"))
+    for c, (t, f) in enumerate([(src.suffix[1:].upper(), src), ("QF70", jp), ("QF50", OUT / g / "test_qf50" / "images" / jp.name)]):
         ax[r][c].imshow(Image.open(f).convert("RGB").crop((192, 192, 320, 320)).resize((256, 256), Image.NEAREST))
         ax[r][c].set_title(f"{g} {t}"); ax[r][c].axis("off")
 plt.tight_layout(); plt.show()
+"""),
+], gpu=False)
+
+# ------------------------------------------------------------------ 06 T-SROIE (CPU)
+NB6 = build(6, [
+    ("md", """
+# 06 — T-SROIE: chia split theo ID findit2 + kiểm tra từng cặp ảnh/mask — CPU, ~2 phút
+**Settings:** Accelerator = **None** (CPU), Internet = On.
+**Add Input:** (1) dataset **findit2**, (2) dataset private **T-SROIE** (thư mục có `images/*.jpg` + `masks/*.png`,
+tên dataset/thư mục phải chứa chữ `sroie`), (3) notebook **nb01-prep** (để đối chiếu danh sách findit2 sạch).
+Output (`/kaggle/working/data_synth`): `splits/tsroie_{train,val,test}.txt` (998/255/326, không trùng ID hóa đơn với
+findit2 split khác), `tsroie/{train,val,test}/{images,masks}/` (chép **nguyên byte**, không nén lại),
+`qa/tsroie_report.json`, `qa/tsroie_contact_sheet.png`. Xong → **Save Version**, rồi Add Input `nb06-tsroie` vào notebook 05.
+"""),
+    ("code", CLONE),
+    ("code", """
+!bash scripts/setup_kaggle_venv.sh jpeg
+PY = "/tmp/venv_jpeg/bin/python"
+"""),
+    ("code", """
+# --require-tsroie: dừng nếu không thấy T-SROIE hoặc số ảnh mỗi split khác 998/255/326; ảnh không có ID findit2 cũng là lỗi
+!{PY} scripts/split_findit2_ids.py --findit2-root auto --tsroie-root auto --require-tsroie --out /kaggle/working/data_synth/splits
+"""),
+    ("code", """
+# Kiểm tra từng cặp (JPEG đọc được, mask có và cùng kích thước, ước lượng QF nguồn), so findit2_clean_*.txt với nb01, chép sang tsroie/<split>/
+!{PY} scripts/prepare_tsroie.py --tsroie-root auto --splits-dir /kaggle/working/data_synth/splits --ref-splits auto --out /kaggle/working/data_synth
+"""),
+    ("code", """
+from IPython.display import Image, display
+import json
+display(Image(filename="/kaggle/working/data_synth/qa/tsroie_contact_sheet.png", width=400))
+r = json.load(open("/kaggle/working/data_synth/qa/tsroie_report.json"))
+print(json.dumps({k: r[k] for k in ("splits", "copied", "source_qf", "subsampling", "image_size", "mask_values",
+                                    "mask_fraction", "warnings", "n_failures")}, indent=1))
 """),
 ], gpu=False)
 
@@ -403,6 +438,7 @@ if __name__ == "__main__":
     for name, book in [("00_doctor.ipynb", NB0), ("01_prep_findit2.ipynb", NB1), ("02_lama_findit2.ipynb", NB2),
                        ("03_anytext_findit2.ipynb", NB3),
                        ("04_sd15_findit2.ipynb", NB4),
-                       ("05_jpeg_stress.ipynb", NB5)]:
+                       ("05_jpeg_stress.ipynb", NB5),
+                       ("06_tsroie.ipynb", NB6)]:
         (HERE / name).write_text(json.dumps(book, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print("wrote", HERE / name)

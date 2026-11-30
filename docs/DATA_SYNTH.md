@@ -88,10 +88,17 @@ Các script tự dò dữ liệu trong `/kaggle/input` (`--findit2-root auto`, `
 - `--textdemo 10`: SD được yêu cầu **viết** số mới trên cùng crop/hộp với AnyText replacement → `sd15_textdemo/textdemo_sheet.png` (gốc | SD-1.5 | AnyText) cho Mỹ (CSV #21) và Kiều (Error Analysis).
 
 ### Notebook 05 — Stress Test JPEG QF 70 / 50 (Test Set 3, CSV #10)
-- CPU, ~2 phút. Add Input các notebook sinh dữ liệu (`nb02-lama`, `nb03-anytext`, `nb04-sd15`; sau này TextDiffuser / T-SROIE). NB5-3 chạy với `--require`: thiếu bộ nào thì dừng. `scripts/make_jpeg_stress.py --src auto` tự tìm mọi `<gen>/test/`.
+- CPU, ~2 phút. Add Input các notebook sinh dữ liệu (`nb02-lama`, `nb03-anytext`, `nb04-sd15`, `nb06-tsroie`; sau này TextDiffuser). NB5-3 chạy với `--require lama sd15 anytext tsroie`: thiếu bộ nào thì dừng.
+- **T-SROIE là ngoại lệ:** ảnh gốc đã là JPEG, nên bản QF70/50 là **nén lần 2** (giải mã rồi nén lại trên cùng lưới 8×8, giống ảnh bị đăng lại), không phải nén 1 lần từ ảnh không mất mát. `stress_manifest.json` ghi rõ ở mục `sources`. Báo kết quả stress của T-SROIE riêng, không gộp với LaMa/SD/AnyText. `scripts/make_jpeg_stress.py --src auto` tự tìm mọi `<gen>/test/`.
 - Mỗi ảnh được nén **1 lần** từ PNG gốc ra file `.jpg` thật trên đĩa (không mô phỏng trong RAM): Pillow 10.3 ghim (venv `jpeg`), bảng lượng tử IJG chuẩn theo QF, 4:2:0, baseline. Script đọc lại từng file và kiểm tra định dạng, bảng lượng tử và subsampling.
 - **`pristine/` cũng được nén cùng QF.** Nếu chỉ nén ảnh giả, mô hình có thể phân biệt giả/thật nhờ định dạng file → AUC/FPR dưới nén vô nghĩa. Mask giữ PNG, chép nguyên từng byte.
 - Output: `data_synth_stress/<gen>/test_qf{70,50}/{images,pristine}/<id>.jpg` + `masks/<id>.png` + `stress_manifest.json`. Khi đánh giá, đưa thẳng file `.jpg` vào từng model, **không** chuyển lại sang PNG. Lưu ý cho Zam: `GeneralValDs` của ADCD-Net (`src/ds.py`, `jpeg_record=[100]`) giải mã ảnh rồi nén lại ở QF100 trước khi lấy DCT, nên nó thấy dấu vết nén trong điểm ảnh chứ **không** đọc bảng lượng tử QF70/50 của file. Muốn ADCD-Net dùng DCT gốc của file thì phải sửa loader. Đây là quyết định của Metrics Protocol, phải ghi rõ và áp dụng giống nhau cho mọi mô hình.
+
+### Notebook 06 — T-SROIE (CPU, ~2 phút)
+- Input: dataset findit2, dataset **private** T-SROIE (thư mục `T-SROIE_test/` gồm `images/*.jpg` + `masks/*.png`; tên dataset hoặc thư mục phải chứa `sroie`), và `nb01-prep`.
+- NB6-3: `split_findit2_ids.py --require-tsroie` gán mỗi ảnh T-SROIE vào split của hóa đơn findit2 cùng ID → `splits/tsroie_{train,val,test}.txt`. Dừng nếu không thấy T-SROIE, có ảnh không có ID findit2, hoặc số ảnh khác 998/255/326.
+- NB6-4: `prepare_tsroie.py` kiểm tra từng cặp (JPEG đọc được, có mask, cùng kích thước), ước lượng QF và subsampling của ảnh gốc, đối chiếu `findit2_clean_*.txt` với nb01 (phải giống hệt), rồi **chép nguyên byte** sang `tsroie/{train,val,test}/{images,masks}/`, cùng bố cục với các generator khác. Báo cáo: `qa/tsroie_report.json`, `qa/tsroie_contact_sheet.png`.
+- Train dùng `tsroie/{train,val}`; Test Set 1 dùng `tsroie/test` (326 ảnh). `tsroie/test` không có `pristine/` (T-SROIE không kèm ảnh gốc), nên FPR vẫn đo trên 183 ảnh sạch của findit2/test.
 
 ### Notebook 03 — AnyText
 - `scripts/setup_anytext.sh` dựng venv theo `environment.yaml` của AnyText (torch 2.0.1, modelscope 1.10, repo ghim ở commit `3d4a260`) tại `/tmp/DIFDL/.venv_anytext`.
