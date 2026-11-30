@@ -188,7 +188,7 @@ step_anytext() {
     fi
 
     local at_model_dir="${CACHE_ROOT}/anytext_model"
-    if [ ! -d "${at_model_dir}" ] || [ -z "$(ls -A "${at_model_dir}" 2>/dev/null || true)" ]; then
+    if [ ! -f "${at_model_dir}/.done" ]; then
         echo ">>> Downloading AnyText v1.1.3 weights to ${at_model_dir}..."
         bash scripts/download_anytext_model.sh "${at_model_dir}"
     fi
