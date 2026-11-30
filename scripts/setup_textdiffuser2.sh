@@ -101,7 +101,7 @@ fi
     "git+https://github.com/JingyeChen/diffusers_td2.git" \
     "transformers>=4.35,<4.46" \
     "accelerate>=0.25" \
-    "huggingface_hub>=0.20" \
+    "huggingface_hub>=0.20,<0.26" \
     "safetensors" \
     "Pillow>=10.0,<12" \
     "numpy<2.0" \
