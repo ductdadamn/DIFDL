@@ -46,10 +46,21 @@ while [[ $# -gt 0 ]]; do
 done
 
 check_window() {
-    local now_h
+    local now_h now_hm ans
     now_h="$(date +%H)"
+    now_hm="$(date +%H:%M)"
     if [ "${IGNORE_WINDOW}" -eq 0 ] && [ "$((10#${now_h}))" -ge "${STOP_HOUR}" ]; then
-        echo "[STOP] Current hour ${now_h}:xx >= ${STOP_HOUR}:00 (server window 00:00-${STOP_HOUR}:00)."
+        if [ -t 0 ]; then
+            read -r -p "[WINDOW] Hien tai la ${now_hm} (>= ${STOP_HOUR}:00). Ban co quyen chay qua gio khong? [y/N]: " ans
+            case "${ans}" in
+                y|Y|yes|YES)
+                    IGNORE_WINDOW=1
+                    echo "[OK] Da cap quyen chay qua ${STOP_HOUR}:00 cho phien nay."
+                    return 0
+                    ;;
+            esac
+        fi
+        echo "[STOP] Current hour ${now_hm} >= ${STOP_HOUR}:00 (server window 00:00-${STOP_HOUR}:00)."
         echo "       Re-run tomorrow or pass --ignore-window to override."
         exit 0
     fi
@@ -217,11 +228,15 @@ step_td2() {
     if [ ! -x "${TD2_PY}" ]; then
         bash scripts/setup_textdiffuser2.sh --workspace "${WORKSPACE_ROOT}"
     fi
+    local td2_stop_hour="${STOP_HOUR}"
+    if [ "${IGNORE_WINDOW}" -eq 1 ]; then
+        td2_stop_hour="-1"
+    fi
     "${TD2_PY}" scripts/gen_textdiffuser_findit2.py \
         --findit2-root findit2 \
         --source-manifest data_synth/manifest_anytext.jsonl \
         --out data_synth \
-        --stop-at-hour "${STOP_HOUR}"
+        --stop-at-hour "${td2_stop_hour}"
     "${TD2_PY}" scripts/qa_synth.py --gen textdiffuser --out data_synth
 }
 
