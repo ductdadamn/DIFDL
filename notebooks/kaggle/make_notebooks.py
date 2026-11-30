@@ -521,12 +521,37 @@ for g in ("textdiffuser", "anytext"):
 '''),
 ], gpu=True)
 
+# ------------------------------------------------------------------ 08 release (CPU)
+NB8 = build(8, [
+    ("md", '''
+# 08 — Gom dữ liệu thành 1 bản phát hành → Kaggle Dataset private (CPU, ~5–10 phút)
+**Settings:** Accelerator = None, Internet = On. Hướng dẫn đầy đủ: `docs/DATASET_RELEASE.md`.
+**Add Input** đúng các notebook trong bảng `docs/DATA_SYNTH.md` (nb01…nb07). Kiểm tra version của từng input
+trong khung Input bên phải phải **trùng** với bảng, rồi điền đúng các số đó vào `VERSIONS` ở NB8-2.
+Output: `/kaggle/working/<RELEASE>/{data_synth, data_synth_stress, RELEASE.json, SHA256SUMS}`.
+Xong → **Save Version** → tạo Dataset từ output của notebook này (xem hướng dẫn).
+'''),
+    ("code", CLONE),
+    ("code", '''
+RELEASE = "difdl-synth-v2"
+VERSIONS = {"nb01-prep": 1, "nb02-lama": 1, "nb03-anytext": 1, "nb04-sd15": 1,
+            "nb05-jpeg": 4, "nb06-tsroie": 1, "nb07-textdiffuser": 1}   # <- phải trùng bảng DATA_SYNTH.md
+EXP = " ".join(f"{k}={v}" for k, v in VERSIONS.items())
+!python scripts/assemble_release.py --name {RELEASE} --out /kaggle/working/{RELEASE} --expect {EXP}
+'''),
+    ("code", '''
+!python scripts/data_checksums.py verify /kaggle/working/{RELEASE}
+!cat /kaggle/working/{RELEASE}/SHA256SUMS.stats.json; du -sh /kaggle/working/{RELEASE}
+'''),
+], gpu=False)
+
 if __name__ == "__main__":
     for name, book in [("00_doctor.ipynb", NB0), ("01_prep_findit2.ipynb", NB1), ("02_lama_findit2.ipynb", NB2),
                        ("03_anytext_findit2.ipynb", NB3),
                        ("04_sd15_findit2.ipynb", NB4),
                        ("05_jpeg_stress.ipynb", NB5),
                        ("06_tsroie.ipynb", NB6),
-                       ("07_textdiffuser.ipynb", NB7)]:
+                       ("07_textdiffuser.ipynb", NB7),
+                       ("08_release.ipynb", NB8)]:
         (HERE / name).write_text(json.dumps(book, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print("wrote", HERE / name)

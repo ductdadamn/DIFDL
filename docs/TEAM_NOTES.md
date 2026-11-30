@@ -11,7 +11,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
   - toàn bộ dữ liệu tổng hợp (#7 LaMa/SD-1.5, #8 AnyText/TextDiffuser, #10 JPEG, split T-SROIE) giờ do **Mỹ** làm; CSV và `AGENTS.md` mục 6 vẫn ghi Thiết;
   - #10 đã xong (nb05-jpeg v4).
 - [ ] **PR `feat/data` → main** chờ Viết review.
-- [ ] Ai cần dữ liệu trên Kaggle thì phải được thêm làm *Collaborator (Can view)* cho các notebook nb01–nb06.
+- [ ] Dữ liệu được phát hành thành **một Dataset private** `difdl-synth-v2`, kèm `SHA256SUMS` ([DATASET_RELEASE.md](DATASET_RELEASE.md)). Chỉ share dataset này (Can view), không public notebook hay dataset.
 
 ## Quag (`src/ds_hybrid.py`, BG-SRM)
 - [ ] **Dữ liệu train:**
@@ -46,4 +46,4 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
   - khi được yêu cầu viết, SD-1.5 ra chữ nhòe hoặc sai, còn AnyText viết đúng phần lớn (#14).
 
 ## Zang (server, train DDP)
-- [ ] AnyText/TextDiffuser trên Kaggle giờ do Mỹ chạy. Zang chỉ cần tải output về server: `kaggle kernels output mitepiccagole/<nb> -p ...`, lấy **đúng version** ghi trong DATA_SYNTH.
+- [ ] AnyText/TextDiffuser trên Kaggle giờ do Mỹ chạy. **Không** tải từng notebook bằng `kaggle kernels output` (lệnh này luôn lấy version mới nhất). Tải Dataset private `mitepiccagole/difdl-synth-v2`, rồi chạy `scripts/data_checksums.py verify` theo [DATASET_RELEASE.md](DATASET_RELEASE.md) mục B (áp dụng cho cả Quag và Zam).
