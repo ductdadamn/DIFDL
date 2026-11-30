@@ -231,6 +231,30 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
 
 ---
 
+## #16 — NB7-3..NB7-6 (TextDiffuser-2 doctor + pilot), 30/11/2026: chọn guidance 2.5 / 20 steps (kiểm chứng, không phải lỗi)
+- **Doctor `td2`: 6 PASS / 0 FAIL.**
+  - Tải model mất 62s (3.82 GB, ghim commit).
+  - Nạp chặt bằng diffusers 0.29 gốc, không dùng fork: `conv_in (320, 9, 3, 3)`, 0 key lệch, tokenizer 51583 token, đúng bằng vocab của text encoder.
+  - Prompt đúng dạng: `l25 t50 r75 b56 [T] [O] [T] [A] [L] …`.
+  - Tốc độ 3.1 s/ảnh, đỉnh VRAM 2.63 GB.
+  - Cảnh báo `cudnnException … CUDNN_STATUS_NOT_SUPPORTED` vô hại: cuDNN tự chuyển sang thuật toán khác.
+- **Ảnh doctor** cho thấy VAE làm nhòe **toàn bộ** chữ ngoài hộp trong ảnh thô (raw). Vì vậy bắt buộc phải ghép lại vào ảnh gốc. Pipeline đã ghép, và ngoài vùng blend giữ bit-exact.
+- **Pilot 12 mẫu (8 replacement + 4 insertion)**, OCR đọc lại trên ảnh gốc đạt 100% nên OCR đáng tin:
+
+  | cấu hình (guidance, steps) | OCR khớp chính xác | CER trung bình | s/ảnh | nhận xét trên bảng |
+  |---|---|---|---|---|
+  | 2.5, 20 (mặc định demo TD-2) | 10/12 | 0.042 | 3.7 | nét chữ gần với chữ xung quanh nhất; 1 mẫu ra màu xanh lá, 1 mẫu ra `8..70` |
+  | 2.5, 50 | 9/12 | 0.073 | 8.5 | không tốt hơn, chậm gấp 2.3 lần |
+  | 7.5, 50 | 11/12 | 0.021 | 8.7 | chữ **đậm quá** và màu bão hòa (`TOTAL 34.30` ra xanh dương đậm), lệch hẳn kiểu in hóa đơn |
+
+- **Quyết định: 2.5 / 20.**
+  - Hơn kém nhau chỉ 1 mẫu trên 12, nằm trong nhiễu của mẫu nhỏ.
+  - Test Set 2 cần ảnh giả **trông thật**. Cấu hình 7.5 cho chữ đậm và màu lạ, khiến ảnh giả dễ bị phát hiện chỉ vì kiểu chữ.
+  - Đây là mặc định chính thức của demo inpainting TD-2, dễ bảo vệ hơn tham số tự chỉnh, và nhanh gấp 2.3 lần.
+- **Ghi cho báo cáo:** trên cùng 12 mẫu, AnyText viết sai nhiều hơn TD-2 (`21/01/2016`, `BM192.51`, `$4.50`, `3 46`). Số chính thức lấy từ OCR của đủ 250 cặp sau khi chạy xong.
+
+---
+
 ## Rủi ro còn mở (chưa kiểm chứng trên Kaggle)
 | Rủi ro | Doctor check phát hiện | Phương án nếu FAIL |
 |---|---|---|
