@@ -206,7 +206,8 @@ step_anytext() {
         --model "${at_model_dir}" \
         --findit2-root findit2 \
         --manifest data_synth/manifest_anytext.jsonl \
-        --out data_synth
+        --out data_synth \
+        --fp32
     "${DIFDL_PY}" scripts/qa_synth.py --gen anytext --out data_synth
 }
 

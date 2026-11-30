@@ -128,10 +128,32 @@ def make_backend(args):
     td2_model = args.model
     print(f"[TD2] Loading tokenizer/text_encoder/vae from {base_model} and unet from {td2_model} ({weight_dtype})...")
 
-    tokenizer = CLIPTokenizer.from_pretrained(td2_model, subfolder="tokenizer")
-    text_encoder = CLIPTextModel.from_pretrained(td2_model, subfolder="text_encoder", torch_dtype=weight_dtype).to(device)
+    try:
+        tokenizer = CLIPTokenizer.from_pretrained(td2_model, subfolder="tokenizer")
+    except OSError:
+        tokenizer = CLIPTokenizer.from_pretrained(base_model, subfolder="tokenizer")
+        extra_tokens = (
+            [f"l{i}" for i in range(128)]
+            + [f"t{i}" for i in range(128)]
+            + [f"r{i}" for i in range(128)]
+            + [f"b{i}" for i in range(128)]
+            + [f"[{ch}]" for ch in ALPHABET]
+        )
+        tokenizer.add_tokens(extra_tokens)
+
+    try:
+        text_encoder = CLIPTextModel.from_pretrained(td2_model, subfolder="text_encoder", torch_dtype=weight_dtype).to(device)
+    except OSError:
+        text_encoder = CLIPTextModel.from_pretrained(base_model, subfolder="text_encoder", torch_dtype=weight_dtype).to(device)
+
+    if len(tokenizer) != text_encoder.get_input_embeddings().weight.shape[0]:
+        text_encoder.resize_token_embeddings(len(tokenizer))
+
     vae = AutoencoderKL.from_pretrained(base_model, subfolder="vae", torch_dtype=weight_dtype).to(device)
-    unet = UNet2DConditionModel.from_pretrained(td2_model, subfolder="unet", torch_dtype=weight_dtype).to(device)
+    try:
+        unet = UNet2DConditionModel.from_pretrained(td2_model, subfolder="unet", torch_dtype=weight_dtype).to(device)
+    except OSError:
+        unet = UNet2DConditionModel.from_pretrained(td2_model, torch_dtype=weight_dtype).to(device)
     scheduler = DDPMScheduler.from_pretrained(base_model, subfolder="scheduler")
 
     text_encoder.eval()
