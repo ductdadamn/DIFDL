@@ -268,7 +268,16 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - `assemble_release.py` lập danh sách trước (in `[plan] N files`), rồi chép song song bằng 16 thread, in tiến độ và ETA mỗi 2000 file.
   - Bước so file trùng cũng chạy song song.
   - Ước lượng trong NB8 sửa thành ~20–40 phút.
-- **Phát hiện kèm theo:** nb04-sd15 trên Kaggle đã có **Version 2**, trong khi bảng phát hành và mọi QA (#14, cặp LaMa 300/300, nb05) đều dựa trên v1. Phải xác nhận v2 là gì trước khi phát hành (xem TEAM_NOTES, mục Mỹ).
+- **Phát hiện kèm theo:** nb04-sd15 trên Kaggle có **Version 2**, trong khi bảng phát hành ghi v1.
+  - Mỹ xác nhận v1 là lần chạy bị ngắt; v2 là bản đầy đủ, và nb05-jpeg v5 cũng gắn v2.
+  - `qa/sd15_report.json` của v2 khớp đúng các số đã ghi ở #14: 500/100/200, 0 lỗi, 12 flag (cùng 12 id), cặp LaMa 300/300.
+  - Bảng phát hành giờ ghi **nb04-sd15 = 2**.
+- **Kết quả lần chạy thử (chưa có bản sửa này):** sau ~25 phút chép xong 1.5 GB thì dừng với `[STOP] same file, different content in two notebooks: data_synth/splits/split_summary.json: nb01-prep != nb06-tsroie`.
+  - Nguyên nhân: nb01 chạy split khi chưa có T-SROIE nên ghi `"tsroie": {}`, còn nb06 ghi đủ số 998/255/326. Hai bản chỉ khác ở chỗ đó. Các file danh sách (`findit2_clean_*.txt`) trùng từng byte, không bị báo.
+  - Cách sửa:
+    - Với file JSON, nếu một bản **chứa trọn** bản kia (giống hệt, chỉ khác ở các trường rỗng của bản kia), giữ bản đầy đủ hơn. Việc chọn này được ghi vào `RELEASE.json → resolved_duplicates`. Mọi khác biệt khác vẫn dừng.
+    - Bước so file trùng chạy **trước** khi chép, nên nếu có xung đột thật thì dừng sau vài giây chứ không phải sau 25 phút. Khi dừng, script không tạo thư mục output.
+- **Bài học:** kiểm tra nào rẻ thì chạy trước, việc nặng (chép dữ liệu) để sau.
 
 ---
 

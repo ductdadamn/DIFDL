@@ -43,6 +43,31 @@ def find_sources(inp: Path) -> dict[str, list[Path]]:
     return out
 
 
+def _covers(full, part) -> bool:
+    """True if `full` equals `part` except where `part` is empty ({} / [] / None / "")."""
+    if part in ({}, [], None, ""):
+        return True
+    if isinstance(full, dict) and isinstance(part, dict):
+        return set(part) <= set(full) and all(_covers(full[k], v) for k, v in part.items())
+    return full == part
+
+
+def fuller_json(a: Path, b: Path):
+    """Two different copies of a JSON summary (e.g. splits/split_summary.json: nb01 has tsroie = {},
+    nb06 has the T-SROIE counts). 'old' / 'new' = which copy contains the other; None = real conflict."""
+    if a.suffix != ".json":
+        return None
+    try:
+        ja, jb = (json.loads(x.read_text(encoding="utf-8")) for x in (a, b))
+    except (OSError, ValueError):
+        return None
+    if _covers(ja, jb):
+        return "old"
+    if _covers(jb, ja):
+        return "new"
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True, help="release name, e.g. difdl-synth-v2")
@@ -64,7 +89,7 @@ def main():
         raise SystemExit(f"[STOP] {args.out} is not empty - a release is built once, into an empty folder")
 
     # 1) plan (cheap, serial): first notebook (sorted slug order) that has a path is its origin
-    origin, plan, dups, per_src = {}, [], [], Counter()
+    origin, srcpath, plan, dups, per_src = {}, {}, [], [], Counter()
     for slug in sorted(src):
         for d in src[slug]:
             for f in sorted(p for p in d.rglob("*") if p.is_file()):
@@ -75,15 +100,41 @@ def main():
                 if rel in origin:
                     dups.append((f, rel, slug))
                     continue
-                origin[rel] = slug
+                origin[rel], srcpath[rel] = slug, f
                 plan.append((f, args.out / rel))
                 per_src[slug] += 1
     print(f"[plan] {len(plan)} files to copy, {len(dups)} duplicates to compare "
           f"({', '.join(f'{s}={n}' for s, n in sorted(per_src.items()))})", flush=True)
+
+    # 2) a file present in two notebooks must be byte-identical - checked BEFORE copying (fail fast)
+    def differs(job):
+        f, rel, slug = job
+        return None if filecmp.cmp(f, srcpath[rel], shallow=False) else job
+    with ThreadPoolExecutor(args.workers) as ex:
+        diff = [j for j in ex.map(differs, dups) if j]
+    conflicts, resolved = [], []
+    for f, rel, slug in diff:
+        kept = fuller_json(srcpath[rel], f)
+        if kept is None:
+            conflicts.append(f"{rel}: {origin[rel]} != {slug}")
+            continue
+        if kept == "new":
+            srcpath[rel] = f
+            plan = [(f if d == args.out / rel else x, d) for x, d in plan]
+            per_src[origin[rel]] -= 1
+            per_src[slug] += 1
+            origin[rel], other = slug, origin[rel]
+        else:
+            other = slug
+        resolved.append({"file": rel.as_posix(), "kept_from": origin[rel], "other": other,
+                         "rule": "JSON identical except fields that are empty in the other copy"})
+        print(f"[resolved] {rel.as_posix()}: kept {origin[rel]} (fills empty fields of {other})", flush=True)
+    if conflicts:
+        raise SystemExit("[STOP] same file, different content in two notebooks:\n  " + "\n  ".join(conflicts[:20]))
+
+    # 3) copy in parallel: /kaggle/input is network-backed, many small files -> threads help a lot
     for dst in {dst.parent for _, dst in plan}:
         dst.mkdir(parents=True, exist_ok=True)
-
-    # 2) copy in parallel: /kaggle/input is network-backed, many small files -> threads help a lot
     t0, done = time.time(), 0
     with ThreadPoolExecutor(args.workers) as ex:
         for _ in ex.map(lambda job: shutil.copy2(*job), plan):
@@ -91,15 +142,6 @@ def main():
             if done % 2000 == 0 or done == len(plan):
                 el = time.time() - t0
                 print(f"  copied {done}/{len(plan)}  {el/60:.1f} min  ETA {el/done*(len(plan)-done)/60:.1f} min", flush=True)
-
-    # 3) a file present in two notebooks must be byte-identical
-    def differs(job):
-        f, rel, slug = job
-        return None if filecmp.cmp(f, args.out / rel, shallow=False) else f"{rel}: {origin[rel]} != {slug}"
-    with ThreadPoolExecutor(args.workers) as ex:
-        conflicts = [c for c in ex.map(differs, dups) if c]
-    if conflicts:
-        raise SystemExit("[STOP] same file, different content in two notebooks:\n  " + "\n  ".join(conflicts[:20]))
 
     folders = Counter()
     for rel, slug in origin.items():
@@ -114,7 +156,7 @@ def main():
                "sources": {s: {"kaggle": f"mitepiccagole/{s}", "version": int(v) if v.isdigit() else v,
                                "files": per_src[s]} for s, v in sorted(expect.items())},
                "folders": {f"{k}": {"from": s, "files": n} for (k, s), n in sorted(folders.items())},
-               "excluded_dirs": sorted(excl), "docs": "docs/DATA_SYNTH.md (rules of use), docs/TEAM_NOTES.md"}
+               "excluded_dirs": sorted(excl), "resolved_duplicates": resolved, "docs": "docs/DATA_SYNTH.md (rules of use), docs/TEAM_NOTES.md"}
     (args.out / "RELEASE.json").write_text(json.dumps(release, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(release["sources"], indent=1))
     for (k, s), n in sorted(folders.items()):

@@ -534,7 +534,7 @@ Xong → **Save Version** → tạo Dataset từ output của notebook này (xem
     ("code", CLONE),
     ("code", '''
 RELEASE = "difdl-synth-v2"
-VERSIONS = {"nb01-prep": 1, "nb02-lama": 1, "nb03-anytext": 1, "nb04-sd15": 1,
+VERSIONS = {"nb01-prep": 1, "nb02-lama": 1, "nb03-anytext": 1, "nb04-sd15": 2,
             "nb05-jpeg": 5, "nb06-tsroie": 1, "nb07-textdiffuser": 1}   # <- phải trùng bảng DATA_SYNTH.md
 EXP = " ".join(f"{k}={v}" for k, v in VERSIONS.items())
 !python scripts/assemble_release.py --name {RELEASE} --out /kaggle/working/{RELEASE} --expect {EXP}
