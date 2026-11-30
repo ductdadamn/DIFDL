@@ -103,6 +103,19 @@ Các script tự dò dữ liệu trong `/kaggle/input` (`--findit2-root auto`, `
 - Kết quả lần chạy đầu (v1): tất cả 1579 ảnh đều là JPEG **QF95**, 4:2:0, 512×512. Mỗi hóa đơn có nhiều crop chồng lên nhau (`<id>_<i>_<j>.jpg`), nhưng vì chia theo ID nên không rò rỉ giữa các split. 17 mask có giá trị trung gian (mép khử răng cưa), nên khi dùng phải nhị phân hóa ở ngưỡng 127. Hóa đơn `X51006619709` có trong cả train và val của findit2; nó được giữ ở train giống nb01, nên các crop T-SROIE của hóa đơn này nằm ở train.
 - **Lưu ý cho Quag (`ds_hybrid`):** mọi ảnh T-SROIE đều là ảnh giả và đều là JPEG QF95, trong khi LaMa/SD-1.5 là PNG. Nếu không nén lại đồng loạt thì mô hình có thể học lối tắt "lưới JPEG95 = giả". Augment JPEG (`min_qf=65`) phải áp dụng cho **mọi** nguồn, kể cả ảnh sạch.
 
+### Notebook 07 — TextDiffuser-2 (Unseen Test Set 2, GPU)
+- **Ghép cặp với AnyText:** `manifest_textdiffuser.jsonl` được sinh từ `manifest_anytext.jsonl`, mỗi dòng AnyText cho một dòng TD-2 (175 replacement + 75 insertion), với cùng crop, cùng hộp và cùng `new_text`. Hai dòng nối với nhau qua `pair_id`. Nhờ vậy khác biệt giữa hai mô hình chỉ còn do generator. Tổng 250 mẫu, vượt kế hoạch 150–200, để mỗi mẫu AnyText đều có cặp.
+- **Model:** `JingyeChen22/textdiffuser2-full-ft-inpainting` (ghim commit `44ba2e1`) cùng VAE, tokenizer và scheduler DDPM của `stable-diffusion-v1-5` (ghim `451f4fe`), đúng như demo chính thức.
+  - Chạy bằng diffusers 0.29 (venv `sd15`). Fork `diffusers_td2` chỉ đổi `conv_in` thành 9 kênh và ghép `[latent, mask, ảnh bị che]`. Mình tự làm đúng việc đó và nạp UNet với `in_channels=9` ở chế độ chặt: có key nào thiếu, thừa hoặc lệch kích thước là dừng.
+  - Prompt gồm caption, rồi `l t r b` (tọa độ trên lưới 128 = pixel/4), rồi mỗi ký tự là một token `[c]`.
+  - Chỉ hỗ trợ ASCII in được. Chữ có ký tự khác, hoặc prompt dài hơn 77 token, bị **bỏ qua và ghi lại** trong `qa/textdiffuser_skipped.jsonl` thay vì cắt bớt âm thầm như demo.
+- **GT và ghép:** GT là hình chữ nhật TD-2 thực sự vẽ lại (hộp nới ra ngoài theo lưới 4px, luôn chứa GT của AnyText). Ghép mềm 3px ra ngoài GT giống AnyText. `qa_synth.py --pair-root` kiểm tra pristine trùng với AnyText và mask TD-2 chứa mask AnyText.
+- **Pilot:** thử 3 cấu hình (guidance, steps) = (2.5, 20) mặc định demo, (2.5, 50), (7.5, 50) trên 12 mẫu, xem bảng phóng to và kết quả OCR rồi chốt. `gen_params.json` khóa cấu hình. Bảng pilot được lưu ở `qa/sweep_td2/`.
+- **OCR đọc lại** (`ocr_text_check.py`, PaddleOCR giống nb01) trên dải quanh hộp, chạy cho cả TD-2 và **cả 250 mẫu AnyText**:
+  - đo tỷ lệ viết đúng `new_text` (khớp chính xác và CER), tách theo `op`;
+  - đo thêm mốc OCR trên ảnh gốc, để biết OCR tự nó sai bao nhiêu.
+  - Mẫu viết sai vẫn là ảnh giả với nhãn đúng, vì vùng đó đã bị vẽ lại. Tỷ lệ này đưa vào phần mô tả Test Set 2 và Limitations.
+
 ### Notebook 03 — AnyText
 - `scripts/setup_anytext.sh` dựng venv theo `environment.yaml` của AnyText (torch 2.0.1, modelscope 1.10, repo ghim ở commit `3d4a260`) tại `/tmp/DIFDL/.venv_anytext`.
 - Trọng số: Add Input notebook **`anytext-save`** (bản đã lưu, không cần tải). Nếu không có, `scripts/download_anytext_model.sh` tải (~7.5GB) vào `/tmp/anytext_model` bằng client modelscope mới (1.10 không tải được từ server hiện tại), có retry và dự phòng mirror HF.

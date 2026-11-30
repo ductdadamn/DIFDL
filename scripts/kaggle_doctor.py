@@ -9,6 +9,7 @@ Each stage runs a list of independent checks (one failure never stops the others
   /tmp/venv_ocr/bin/python  scripts/kaggle_doctor.py --stage ocr       # PaddleOCR on 1 real receipt
   /tmp/venv_lama/bin/python scripts/kaggle_doctor.py --stage lama      # LaMa on GPU, 1 synthetic inpaint
   /tmp/venv_sd15/bin/python scripts/kaggle_doctor.py --stage sd15      # SD-1.5 inpainting: download, load, 1 edit
+  /tmp/venv_sd15/bin/python scripts/kaggle_doctor.py --stage td2       # TextDiffuser-2 inpainting (stock diffusers), 1 edit
   /tmp/DIFDL/.venv_anytext/bin/python scripts/kaggle_doctor.py --stage anytext [--full]
         (--full loads the weights from scripts/download_anytext_model.sh and runs 1 edit)
 Stdlib-only at import time; runs on Python 3.10-3.13.
@@ -340,9 +341,73 @@ def stage_sd15(args):
     check("SD-1.5 inpaint 1 crop + inner-feather paste", edit)
 
 
+def stage_td2(args):
+    import numpy as np
+    check("versions", lambda: versions("torch", "numpy", "PIL", "diffusers", "transformers", "huggingface_hub"))
+    import torch
+    check("cuda", lambda: f"{torch.cuda.is_available()} | {torch.cuda.get_device_name(0) if torch.cuda.is_available() else '-'}")
+    import td2_loader as td
+    state = {}
+
+    def model():
+        t0 = time.time()
+        state["mdir"], origin = td.resolve_model(args.model)
+        size = sum(f.stat().st_size for f in Path(state["mdir"]).rglob("*") if f.is_file()) / 2**30
+        return f"{state['mdir']} ({origin}, {size:.2f} GB, {time.time() - t0:.0f}s)"
+    check("model download (TD-2 inpainting + SD-1.5 vae/tokenizer/scheduler, pinned)", model)
+
+    def load():
+        t0 = time.time()
+        state["m"] = m = td.load(state["mdir"])
+        return (f"{time.time() - t0:.0f}s | strict load OK (0 missing/unexpected/mismatched keys) | conv_in "
+                f"{tuple(m['unet'].conv_in.weight.shape)} | tokenizer {len(m['tokenizer'])} = text encoder vocab "
+                f"{m['text_encoder'].config.vocab_size}")
+    check("load with stock diffusers (in_channels=9, no fork)", load)
+
+    def prompt():
+        tok = state["m"]["tokenizer"]
+        q = td.quantize_box([100, 200, 300, 222])
+        ids = td.prompt_ids(tok, q, "TOTAL 12.34")
+        n = len(ids)  # <|endoftext|> doubles as the pad token, so strip trailing pads only
+        while n and ids[n - 1] == tok.pad_token_id:
+            n -= 1
+        toks = tok.convert_ids_to_tokens(ids[:n])
+        if not {"l25", "t50", "[T]", "[4]"} <= set(toks):
+            raise RuntimeError(f"coordinate/char tokens missing: {toks}")
+        longest = max(len(td.prompt_ids(tok, q, "X" * k)) for k in (40,))
+        return f"{q} -> {n} tokens: {' '.join(toks[-18:])} | 40-char text fits ({longest} <= 77)"
+    check("prompt tokens (box on 128 grid + one token per char)", prompt)
+
+    def edit():
+        from PIL import Image, ImageDraw
+        crop = np.full((512, 512, 3), 236, np.uint8)
+        im = Image.fromarray(crop)
+        d = ImageDraw.Draw(im)
+        for y in range(40, 500, 26):
+            d.text((60, y), "ITEM 1 x 2.50       RM 2.50", fill=(25, 25, 25))
+        crop = np.array(im)
+        box = [96, 196, 360, 222]
+        torch.cuda.reset_peak_memory_stats()
+        times = []
+        for seed in (1, 2):
+            t0 = time.time()
+            raw, mask = td.inpaint(state["m"], crop, box, "TOTAL 12.34", seed)
+            times.append(time.time() - t0)
+        inside = float(np.abs(raw.astype(int) - crop.astype(int))[mask > 0].mean())
+        dark = float((raw[mask > 0].mean(axis=1) < 120).mean())
+        if raw.shape != (512, 512, 3) or inside < 1.0:
+            raise RuntimeError(f"raw {raw.shape}, mean|diff| inside={inside:.2f}")
+        Path(args.out).mkdir(parents=True, exist_ok=True)
+        Image.fromarray(np.hstack([crop, raw])).save(Path(args.out) / "td2_edit.png")
+        return (f"{times[-1]:.1f}s/img (1st {times[0]:.1f}s), peak VRAM {torch.cuda.max_memory_allocated() / 2**30:.2f} GB"
+                f" | inside mean|diff|={inside:.1f}, dark px in box={dark:.3f} (>0 = something drawn) | "
+                f"image {args.out}/td2_edit.png (left input, right TD-2 'TOTAL 12.34')")
+    check("TD-2 inpaint 1 synthetic crop", edit)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=["env", "ocr", "lama", "sd15", "anytext"], required=True)
+    ap.add_argument("--stage", choices=["env", "ocr", "lama", "sd15", "td2", "anytext"], required=True)
     ap.add_argument("--det-model", default="PP-OCRv5_server_det")
     ap.add_argument("--rec-model", default="PP-OCRv5_mobile_rec")
     ap.add_argument("--device", default="auto", help="ocr stage: auto | gpu:0 | cpu")
@@ -354,7 +419,7 @@ def main():
     args = ap.parse_args()
 
     print(f"===== DOCTOR stage={args.stage} python={sys.version.split()[0]} =====", flush=True)
-    {"env": stage_env, "ocr": stage_ocr, "lama": stage_lama, "sd15": stage_sd15, "anytext": stage_anytext}[args.stage](args)
+    {"env": stage_env, "ocr": stage_ocr, "lama": stage_lama, "sd15": stage_sd15, "td2": stage_td2, "anytext": stage_anytext}[args.stage](args)
 
     n_fail = sum(not r["ok"] for r in RESULTS)
     print(f"===== SUMMARY stage={args.stage}{args.label}: {len(RESULTS) - n_fail} PASS / {n_fail} FAIL =====")

@@ -364,7 +364,7 @@ NB5 = build(5, [
     ("md", """
 # 05 — Stress Test JPEG QF 70 / 50 (Test Set 3, CSV #10) — CPU, ~2 phút
 **Settings:** Accelerator = **None** (CPU), Internet = On.
-**Add Input** (Your Work → Notebooks): **nb02-lama**, **nb03-anytext**, **nb04-sd15**, **nb06-tsroie** (sau này thêm TextDiffuser).
+**Add Input** (Your Work → Notebooks): **nb02-lama**, **nb03-anytext**, **nb04-sd15**, **nb06-tsroie**, **nb07-textdiffuser**.
 Không cần findit2, không cần dataset T-SROIE gốc (nb06-tsroie đã có `tsroie/test`).
 T-SROIE vốn đã là JPEG → bản QF70/50 của nó là **nén lần 2** (manifest ghi ở `sources`), báo kết quả riêng.
 Mỗi bộ `<gen>/test` được nén **1 lần** từ PNG ra file `.jpg` thật (Pillow 10.3 ghim, 4:2:0). `pristine/` cũng được nén
@@ -379,7 +379,7 @@ PY = "/tmp/venv_jpeg/bin/python"
 """),
     ("code", """
 # --require: dừng hẳn nếu thiếu một bộ (đã từng lặng lẽ [skip] sd15 rồi vẫn Save Version thiếu - KAGGLE_RUN_LOG #15)
-!{PY} scripts/make_jpeg_stress.py --src auto --out /kaggle/working/data_synth_stress --require lama sd15 anytext tsroie
+!{PY} scripts/make_jpeg_stress.py --src auto --out /kaggle/working/data_synth_stress --require lama sd15 anytext tsroie textdiffuser
 """),
     ("code", """
 # Xem 1 mẫu mỗi bộ: ảnh nguồn (PNG, T-SROIE là JPG) | QF70 | QF50 (phóng to 2x một góc 128px để thấy block 8x8)
@@ -434,11 +434,99 @@ print(json.dumps({k: r[k] for k in ("splits", "copied", "source_qf", "subsamplin
 """),
 ], gpu=False)
 
+# ------------------------------------------------------------------ 07 TextDiffuser-2 (GPU)
+NB7 = build(7, [
+    ("md", '''
+# 07 — TextDiffuser-2 Text Inpainting (Unseen Test Set 2, 250 mẫu **ghép cặp với AnyText**) (GPU T4)
+**Settings:** Accelerator = **GPU T4**, Internet = On.
+**Add Input:** dataset findit2 + **nb01-prep** (`manifest_anytext.jsonl`) + **nb03-anytext** (kiểm tra cặp + OCR so sánh).
+- Mỗi mẫu dùng **cùng crop, cùng hộp, cùng chữ mới** với 1 mẫu AnyText (175 replacement + 75 insertion, `pair_id`) → so sánh 2 generator trên đúng cùng vùng.
+- Model `JingyeChen22/textdiffuser2-full-ft-inpainting` (ghim commit) + VAE/tokenizer SD-1.5; chạy bằng diffusers 0.29 trong venv `sd15`, **không** cần fork `diffusers_td2` (fork chỉ đổi `conv_in` thành 9 kênh).
+- Ghép biên mềm 3px **ra ngoài** như AnyText (tập chỉ dùng để test). GT = hình chữ nhật TD-2 thực sự vẽ lại (lưới 4px, luôn chứa GT AnyText).
+- OCR đọc lại chữ trong hộp (TD-2 **và** AnyText) → tỷ lệ viết đúng, báo trong Ch.3 / Limitations.
+Output: `/kaggle/working/data_synth/{manifest_textdiffuser.jsonl, textdiffuser/test/{images,masks,pristine,raw}/, qa/}`.
+'''),
+    ("code", CLONE),
+    ("code", '''
+!bash scripts/setup_kaggle_venv.sh sd15
+PY = "/tmp/venv_sd15/bin/python"
+os.environ["HF_HOME"] = "/tmp/hf"
+'''),
+    ("md", "## 1. Doctor TD-2: tải model (~4 GB, ghim commit), nạp chặt (0 key lệch), 1 lần sửa thử — phải 0 FAIL"),
+    ("code", '''
+!{PY} scripts/kaggle_doctor.py --stage td2
+from IPython.display import Image, display
+display(Image(filename="/kaggle/working/doctor/td2_edit.png", width=900))
+'''),
+    ("md", "## 2. Tìm input (nb01 manifest, nb03 AnyText output)"),
+    ("code", '''
+from pathlib import Path
+OUT = "/kaggle/working/data_synth"
+PREP = [p for p in Path("/kaggle/input").rglob("manifest_anytext.jsonl") if (p.parent / "ocr_cache").is_dir()]
+assert len(PREP) == 1, f"Add Input nb01-prep (need exactly one), got {PREP}"
+AMAN = str(PREP[0])
+ANY = sorted({p.parents[2] for p in Path("/kaggle/input").rglob("anytext/test/masks") if p.is_dir()})
+assert len(ANY) == 1, f"Add Input nb03-anytext (need exactly one anytext/test), got {ANY}"
+ANYROOT = str(ANY[0]); ANYTEST = f"{ANYROOT}/anytext/test"
+print("nb01 manifest:", AMAN, "| AnyText:", ANYTEST)
+'''),
+    ("md", '''
+## 3. Pilot: 3 cấu hình trên cùng 12 mẫu (~3 phút) → bảng so sánh phóng to (gốc | 3 cấu hình | AnyText)
+`g2.5_s20` = mặc định demo TD-2 inpainting; `g7.5_s50` = mặc định TextDiffuser v1. Mỗi cấu hình một thư mục riêng, **không** lẫn vào dataset.
+'''),
+    ("code", '''
+CONFIGS = [(2.5, 20), (2.5, 50), (7.5, 50)]   # (guidance, steps)
+for g, s in CONFIGS:
+    !{PY} scripts/gen_textdiffuser_findit2.py --findit2-root auto --anytext-manifest {AMAN} --out /kaggle/working/sweep/g{g}_s{s} --pilot 12 --guidance {g} --steps {s}
+COLS = " ".join(f"--col g{g}_s{s}=/kaggle/working/sweep/g{g}_s{s}/textdiffuser/test" for g, s in CONFIGS)
+!{PY} scripts/text_edit_sheet.py --manifest /kaggle/working/sweep/g{CONFIGS[0][0]}_s{CONFIGS[0][1]}/manifest_textdiffuser.jsonl {COLS} --col anytext={ANYTEST} --out /kaggle/working/sweep/sweep_sheet.png
+display(Image(filename="/kaggle/working/sweep/sweep_sheet.png", width=1100))
+'''),
+    ("md", "## 4. OCR đọc lại chữ (venv OCR ~5–10 phút lần đầu): 3 cấu hình pilot + **toàn bộ 250 AnyText** (mốc so sánh)"),
+    ("code", '''
+!bash scripts/setup_kaggle_venv.sh ocr
+OCRPY = "/tmp/venv_ocr/bin/python"
+os.environ["PADDLE_PDX_CACHE_HOME"] = "/tmp/paddlex"
+for g, s in CONFIGS:
+    d = f"/kaggle/working/sweep/g{g}_s{s}"
+    !{OCRPY} scripts/ocr_text_check.py --gen-dir {d}/textdiffuser/test --manifest {d}/manifest_textdiffuser.jsonl --gen textdiffuser --out {d} --tag pilot
+!{OCRPY} scripts/ocr_text_check.py --gen-dir {ANYTEST} --manifest {AMAN} --gen anytext --out {OUT}
+'''),
+    ("md", '''
+## 5. Chạy đủ 250 mẫu với cấu hình đã chọn (~10–20 phút) → QA cặp + OCR
+**Sửa `GUIDANCE, STEPS` theo kết quả ô 3–4** (Claude/Thiết chốt). `gen_params.json` khóa cấu hình.
+'''),
+    ("code", '''
+GUIDANCE, STEPS = 2.5, 20   # <- chốt sau pilot
+import shutil, json
+sw, keep = Path("/kaggle/working/sweep"), Path(OUT) / "qa" / "sweep_td2"
+if sw.is_dir():   # giữ bảng + kết quả OCR của pilot, xóa ảnh pilot (không để NB5 thấy nhiều textdiffuser/test)
+    keep.mkdir(parents=True, exist_ok=True)
+    if (sw / "sweep_sheet.png").exists():
+        shutil.copy(sw / "sweep_sheet.png", keep)
+    for q in sw.glob("*/qa/textdiffuser_ocr_pilot_summary.json"):
+        shutil.copy(q, keep / f"{q.parents[1].name}_ocr_summary.json")
+    shutil.rmtree(sw)
+    print("[sweep] kept sheet + OCR in", keep, "| removed", sw)
+!{PY} scripts/gen_textdiffuser_findit2.py --findit2-root auto --anytext-manifest {AMAN} --out {OUT} --guidance {GUIDANCE} --steps {STEPS}
+!{PY} scripts/qa_synth.py --gen textdiffuser --out {OUT} --pair-root {ANYROOT}
+!{OCRPY} scripts/ocr_text_check.py --gen-dir {OUT}/textdiffuser/test --manifest {OUT}/manifest_textdiffuser.jsonl --gen textdiffuser --out {OUT}
+'''),
+    ("code", '''
+!{PY} scripts/text_edit_sheet.py --manifest {OUT}/manifest_textdiffuser.jsonl --col td2={OUT}/textdiffuser/test --col anytext={ANYTEST} --out {OUT}/qa/td2_vs_anytext_sheet.png --max-rows 16
+display(Image(filename=f"{OUT}/qa/td2_vs_anytext_sheet.png", width=900))
+display(Image(filename=f"{OUT}/qa/textdiffuser_contact_sheet.png", width=900))
+for g in ("textdiffuser", "anytext"):
+    print(g, json.dumps(json.load(open(f"{OUT}/qa/{g}_ocr_summary.json"))["by_op"], indent=1))
+'''),
+], gpu=True)
+
 if __name__ == "__main__":
     for name, book in [("00_doctor.ipynb", NB0), ("01_prep_findit2.ipynb", NB1), ("02_lama_findit2.ipynb", NB2),
                        ("03_anytext_findit2.ipynb", NB3),
                        ("04_sd15_findit2.ipynb", NB4),
                        ("05_jpeg_stress.ipynb", NB5),
-                       ("06_tsroie.ipynb", NB6)]:
+                       ("06_tsroie.ipynb", NB6),
+                       ("07_textdiffuser.ipynb", NB7)]:
         (HERE / name).write_text(json.dumps(book, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print("wrote", HERE / name)

@@ -30,6 +30,7 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
   - đưa thẳng file `.jpg` vào model, không chuyển sang PNG;
   - `GeneralValDs` (`jpeg_record=[100]`) nén lại ở QF100 trước khi lấy DCT, nên nó **không** đọc được bảng lượng tử QF70/50 của file. Cần quyết định trong Metrics Protocol và áp dụng như nhau cho mọi model;
   - T-SROIE là **nén lần 2** (QF95 → 70/50), báo riêng.
+- [ ] **Test Set 2:** `textdiffuser/test` (nb07) ghép cặp 1–1 với `anytext/test` qua `pair_id` (cùng crop, hộp, chữ). Báo F1 riêng từng generator và tách theo `op`. Mask TD-2 rộng hơn mask AnyText tối đa 4px (lưới tọa độ của TD-2). Có tỷ lệ OCR viết đúng của cả hai (`qa/*_ocr_summary.json`), dùng để phân tích lỗi khi mô hình bỏ sót.
 - [ ] 12 mẫu SD-1.5 bị flag mực (`qa/sd15_ink.jsonl`, 3 mẫu ở test). Có thể báo F1 cả khi có và khi bỏ các mẫu này.
 
 ## Mỹ (Visual QA, hình, slide)
