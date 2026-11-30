@@ -48,4 +48,4 @@ Trạng thái: `[ ]` chưa báo, `[x]` đã báo (ghi ngày).
 - [ ] **Test Set 2:** TD-2 viết đúng chữ ở 69% mẫu, AnyText chỉ 41% (OCR, cùng vùng). Khác biệt về *chất lượng sinh ảnh* là một biến cần tính đến khi so độ khó phát hiện giữa hai generator. Chữ TD-2 đậm và sắc hơn chữ in nhiệt; AnyText hay mờ, sai font, có màu.
 
 ## Zang (server, train DDP)
-- [ ] AnyText/TextDiffuser trên Kaggle giờ do Mỹ chạy. **Không** tải từng notebook bằng `kaggle kernels output` (lệnh này luôn lấy version mới nhất). Tải Dataset private `mitepiccagole/difdl-synth-v2`, rồi chạy `scripts/data_checksums.py verify` theo [DATASET_RELEASE.md](DATASET_RELEASE.md) mục B (áp dụng cho cả Quag và Zam).
+- [ ] AnyText/TextDiffuser trên Kaggle giờ do Mỹ chạy. **Không** tải từng notebook bằng `kaggle kernels output` (lệnh này luôn lấy version mới nhất). Tải Dataset private `mitepiccagole/difdl-synth-v2`. Dataset gồm **2 file tar**: kiểm `TARS.sha256`, giải nén, kiểm mã `RELEASE.json` = `25e3441f…`, rồi chạy `scripts/data_checksums.py verify` theo [DATASET_RELEASE.md](DATASET_RELEASE.md) mục B (áp dụng cho cả Quag và Zam).

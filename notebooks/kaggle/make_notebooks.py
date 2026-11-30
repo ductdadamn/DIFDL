@@ -545,6 +545,26 @@ EXP = " ".join(f"{k}={v}" for k, v in VERSIONS.items())
 '''),
 ], gpu=False)
 
+NB9 = build(9, [
+    ("md", '''
+# 09 — Đóng gói bản phát hành thành vài file .tar → Kaggle Dataset private (CPU, ~5–10 phút)
+Dùng khi Kaggle không tạo được Dataset trực tiếp từ output nb08 (19k file lẻ → lỗi 502, KAGGLE_RUN_LOG #18).
+**Settings:** Accelerator = None, Internet = On. **Add Input** đúng 1 notebook: `nb08-release` **Version 1**.
+Bản phát hành **không đổi**: script kiểm tra mã `RELEASE.json` + toàn bộ `SHA256SUMS` của nb08 trước khi đóng gói,
+rồi đọc lại từng file trong tar để so mã sau khi đóng gói.
+Output: `/kaggle/working/difdl-synth-v2-tar/{*.tar, RELEASE.json, SHA256SUMS, TARS.sha256, PACK.json}`.
+Xong → **Save Version** → tạo Dataset từ output của notebook này (`docs/DATASET_RELEASE.md`).
+'''),
+    ("code", CLONE),
+    ("code", '''
+RELEASE_SHA = "25e3441fa3981f29866ab34ffd9e0f8180e1ede27a63184791daf04de634b4e7"   # RELEASE.json của nb08-release v1 (DATA_SYNTH.md)
+!python scripts/pack_release.py --src auto --out /kaggle/working/difdl-synth-v2-tar --release-sha {RELEASE_SHA}
+'''),
+    ("code", '''
+!cd /kaggle/working/difdl-synth-v2-tar && sha256sum -c TARS.sha256 && ls -la && cat PACK.json
+'''),
+], gpu=False)
+
 if __name__ == "__main__":
     for name, book in [("00_doctor.ipynb", NB0), ("01_prep_findit2.ipynb", NB1), ("02_lama_findit2.ipynb", NB2),
                        ("03_anytext_findit2.ipynb", NB3),
@@ -552,6 +572,7 @@ if __name__ == "__main__":
                        ("05_jpeg_stress.ipynb", NB5),
                        ("06_tsroie.ipynb", NB6),
                        ("07_textdiffuser.ipynb", NB7),
-                       ("08_release.ipynb", NB8)]:
+                       ("08_release.ipynb", NB8),
+                       ("09_pack_release.ipynb", NB9)]:
         (HERE / name).write_text(json.dumps(book, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print("wrote", HERE / name)

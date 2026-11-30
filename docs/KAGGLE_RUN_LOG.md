@@ -279,6 +279,18 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
     - Bước so file trùng chạy **trước** khi chép, nên nếu có xung đột thật thì dừng sau vài giây chứ không phải sau 25 phút. Khi dừng, script không tạo thư mục output.
 - **Bài học:** kiểm tra nào rẻ thì chạy trước, việc nặng (chép dữ liệu) để sau.
 
+
+## #18 — Tạo Dataset từ output nb08-release v1, 30/11/2026: `502 Server Error` (`DatasetService/CreateDataset`)
+- **Triệu chứng:** *Output → New Dataset* (và cả *Datasets → New Dataset → Notebook Output Files*) báo `Non-JSON response from datasets.DatasetService/CreateDataset (502)`. Chờ hơn 30 phút không thấy dataset nào được tạo. Thử nhiều lần đều hỏng.
+- **Nguyên nhân (suy đoán, không kiểm chứng được phía Kaggle):** output gồm 19,326 file lẻ (1.45 GB). Server Kaggle xử lý quá lâu nên bị hết thời gian chờ. Nội dung output không có lỗi: NB8-3 đã `[OK]` cả 19,326 file.
+- **Cách sửa (commit này):** notebook mới `09_pack_release` cùng `scripts/pack_release.py`.
+  - Đóng gói **đúng** output của nb08 v1 thành 2 file tar, không nén thêm và tất định (cùng input cho ra cùng tar). Kèm `TARS.sha256` và `PACK.json`.
+  - Trước khi đóng gói, kiểm tra mã `RELEASE.json` (`25e3441f…`) và toàn bộ `SHA256SUMS`. Sau khi đóng gói, đọc lại từng file trong tar để so mã.
+  - Dataset tạo từ output chỉ có vài file nên ổn định hơn, tải về cũng nhanh hơn.
+  - Bản phát hành vẫn là nb08 v1, tar chỉ là cách vận chuyển.
+- **Lưu ý:** một session nháp chạy lại NB8-2 sẽ tạo `RELEASE.json` mới (khác `created_utc`) nên mã khác. Mã chuẩn là của **Version 1** đã lưu, lấy từ tab Output.
+- **Bài học:** đừng phát hành hàng chục nghìn file lẻ qua giao diện web. Đóng gói thành ít file lớn, kèm checksum cho cả tar lẫn nội dung bên trong.
+
 ---
 
 ## Rủi ro còn mở (chưa kiểm chứng trên Kaggle)

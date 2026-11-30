@@ -19,11 +19,15 @@ Bản phát hành **không bao giờ bị sửa**. Muốn thay đổi thì tạo
    - NB8-2 **dừng** nếu thiếu hoặc thừa notebook, hoặc nếu hai notebook cho ra cùng một file mà nội dung khác nhau.
    - NB8-3 phải in `[OK] all … files match`.
 6. **Lưu.** Bấm Save Version → Save & Run All.
-7. **Tạo Dataset từ output.**
-   - Mở trang notebook `nb08-release`, đúng version vừa lưu, chọn tab **Output**, bấm **New Dataset** (tạo dataset từ output của notebook).
-   - Nếu không thấy nút đó: vào *kaggle.com → Datasets → New Dataset*, chọn nguồn **Notebook Output Files**, rồi chọn `nb08-release`. Tên nút trên giao diện Kaggle có thể hơi khác.
-   - Đặt tên là `difdl-synth-v2`, chế độ **Private**.
-   - Nếu có tùy chọn tự cập nhật khi notebook chạy lại, hãy **tắt** nó: bản phát hành phải đứng yên.
+7. **Đóng gói thành .tar (notebook 09).** Tạo Dataset trực tiếp từ output nb08 (19k file lẻ) **thất bại**: lỗi 502 nhiều lần, xem KAGGLE_RUN_LOG #18. Vì vậy:
+   - Import `notebooks/kaggle/09_pack_release.ipynb`, đặt tên `nb09-pack`. Settings: Accelerator = None, Internet = On.
+   - Add Input **đúng 1** notebook: `nb08-release` **Version 1**.
+   - Chạy NB9-1, NB9-2, NB9-3, rồi Save Version → Save & Run All.
+     - NB9-2 kiểm tra mã `RELEASE.json` (phải là `25e3441f…`) và toàn bộ `SHA256SUMS` của nb08 trước khi đóng gói. Sau khi đóng gói, nó đọc lại từng file trong tar để so mã.
+     - NB9-3 phải in `... .tar: OK` cho cả hai tar.
+   - Mở trang `nb09-pack`, đúng version vừa lưu, chọn tab **Output**, bấm **New Dataset**. Nếu không thấy: *Datasets → New Dataset → Notebook Output Files → nb09-pack*.
+   - Đặt tên `difdl-synth-v2`, chế độ **Private**, **tắt** tự cập nhật nếu có tùy chọn đó.
+   - Output chỉ có 2 tar và vài file nhỏ. Nếu *vẫn* 502: tải các file trong tab Output về máy, rồi *Datasets → New Dataset → upload file* (khoảng 1.5 GB).
 8. **Share.** Trong trang Dataset, chọn *Settings → Sharing*, thêm tài khoản Kaggle của Viết, Quag, Zang, Zam, chọn quyền **Can view**.
 9. **Ghi lại** vào bảng trong DATA_SYNTH.md: tên dataset, version của dataset, và dòng `SHA256SUMS` của `RELEASE.json`.
    - Lệnh lấy dòng đó: `grep RELEASE.json SHA256SUMS`.
@@ -37,10 +41,14 @@ Cần: API token của **chính mình** đặt ở `~/.kaggle/kaggle.json` (quy�
 
 ```bash
 pip install kaggle
-kaggle datasets download mitepiccagole/difdl-synth-v2 -p /data/difdl --unzip
+kaggle datasets download mitepiccagole/difdl-synth-v2 -p /data/difdl/dl --unzip
+cd /data/difdl/dl && sha256sum -c TARS.sha256                 # 2 tar: OK
+for t in difdl-synth-v2.*.tar; do tar -xf "$t" -C /data/difdl; done
+grep RELEASE.json /data/difdl/difdl-synth-v2/SHA256SUMS       # phải là 25e3441f... (bảng DATA_SYNTH.md)
 cd /path/to/DIFDL && python scripts/data_checksums.py verify /data/difdl/difdl-synth-v2
 #  -> [OK] all N files match ...   (hoặc trên Linux: cd /data/difdl/difdl-synth-v2 && sha256sum -c --quiet SHA256SUMS)
 chmod -R a-w /data/difdl/difdl-synth-v2     # chỉ đọc: không ai lỡ ghi đè
+rm -r /data/difdl/dl                         # tar không cần nữa (tùy)
 ```
 
 - Nếu báo `[FAIL]`, có thể do tải thiếu, giải nén lỗi, hoặc tải nhầm version: **đừng dùng**. Tải lại, rồi báo Mỹ.
@@ -50,6 +58,9 @@ chmod -R a-w /data/difdl/difdl-synth-v2     # chỉ đọc: không ai lỡ ghi �
 ## C. Bên trong bản phát hành
 
 ```
+Dataset `difdl-synth-v2`: difdl-synth-v2.data_synth.tar, difdl-synth-v2.data_synth_stress.tar,
+  RELEASE.json, SHA256SUMS, SHA256SUMS.stats.json (bản đọc nhanh), TARS.sha256, PACK.json
+Sau khi giải nén:
 difdl-synth-v2/
   RELEASE.json        tên, ngày, commit, mỗi thư mục lấy từ notebook nào + version
   SHA256SUMS          sha256 từng file (định dạng sha256sum)
