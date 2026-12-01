@@ -217,7 +217,7 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - SD không viết đúng được mẫu nào: hoặc để trống (`C/N No`), hoặc chữ nhòe/sai ("3.50 → 1.38", "UDON@ 44.05 → SIT2QUIN sBIE"), hoặc thành khối vô nghĩa (dãy mã vạch).
   - AnyText viết đúng phần lớn, tuy khác font.
   - Hình `sd15_textdemo/textdemo_sheet.png` dùng cho Ch.3/Ch.4.
-- **Ghi cho báo cáo:** đây là bằng chứng trực tiếp cho luận điểm *Generator Training Domain*. SD-1.5 (LAION) không biết "xóa chữ khỏi hóa đơn" là gì; nó tái tạo phân phối chữ từ ngữ cảnh. Giữ ảnh contact sheet (`qa_nb5/sd15_contact_sheet.png`) làm hình cho Ch.4.
+- **Ghi cho báo cáo:** đây là bằng chứng trực tiếp cho luận điểm *Generator Training Domain*. SD-1.5 (LAION) không biết "xóa chữ khỏi hóa đơn" là gì; nó tái tạo phân phối chữ từ ngữ cảnh. Giữ ảnh contact sheet (`qa_nb4/sd15_contact_sheet.png`, bản strength 1.0) làm hình cho Ch.4.
 
 ---
 
@@ -227,6 +227,70 @@ Mỗi lần chạy hỏng được ghi theo khuôn: **Triệu chứng → Nguyê
   - `make_jpeg_stress.py --src auto` coi mọi generator là tùy chọn, nên thiếu một bộ cũng không làm cell fail.
   - Vì sao không thấy sd15 thì chưa rõ: hoặc chưa Add Input `nb04-sd15`, hoặc version 1 của nb04 không có file output. Lần chạy tới sẽ in danh sách input để xác định.
 - **Cách sửa (commit này):** thêm `--require`. NB5-3 giờ gọi `--require lama sd15 anytext`: thiếu một bộ là dừng, in danh sách input đang gắn, không ghi file nào, nên không thể Save một version thiếu.
+- **Chạy lại (commit `9474bde`), 29/11:** sau khi Add Input lại nb04-sd15 v1, cả ba bộ đều được tìm thấy (`[auto] sd15: /kaggle/input/notebooks/mitepiccagole/nb04-sd15/data_synth/sd15/test`). Như vậy nb04-sd15 v1 có đủ output; lần trước chỉ là chưa gắn input. Kết quả: lama 200, sd15 200, anytext 250 (mỗi bộ có đủ images, pristine, masks ở cả QF70 và QF50), 0 lỗi, `[OK] all JPEG files verified`. Lưu thành nb05-jpeg Version 3.
+
+---
+
+## #16 — NB7-3..NB7-6 (TextDiffuser-2 doctor + pilot), 30/11/2026: chọn guidance 2.5 / 20 steps (kiểm chứng, không phải lỗi)
+- **Doctor `td2`: 6 PASS / 0 FAIL.**
+  - Tải model mất 62s (3.82 GB, ghim commit).
+  - Nạp chặt bằng diffusers 0.29 gốc, không dùng fork: `conv_in (320, 9, 3, 3)`, 0 key lệch, tokenizer 51583 token, đúng bằng vocab của text encoder.
+  - Prompt đúng dạng: `l25 t50 r75 b56 [T] [O] [T] [A] [L] …`.
+  - Tốc độ 3.1 s/ảnh, đỉnh VRAM 2.63 GB.
+  - Cảnh báo `cudnnException … CUDNN_STATUS_NOT_SUPPORTED` vô hại: cuDNN tự chuyển sang thuật toán khác.
+- **Ảnh doctor** cho thấy VAE làm nhòe **toàn bộ** chữ ngoài hộp trong ảnh thô (raw). Vì vậy bắt buộc phải ghép lại vào ảnh gốc. Pipeline đã ghép, và ngoài vùng blend giữ bit-exact.
+- **Pilot 12 mẫu (8 replacement + 4 insertion)**, OCR đọc lại trên ảnh gốc đạt 100% nên OCR đáng tin:
+
+  | cấu hình (guidance, steps) | OCR khớp chính xác | CER trung bình | s/ảnh | nhận xét trên bảng |
+  |---|---|---|---|---|
+  | 2.5, 20 (mặc định demo TD-2) | 10/12 | 0.042 | 3.7 | nét chữ gần với chữ xung quanh nhất; 1 mẫu ra màu xanh lá, 1 mẫu ra `8..70` |
+  | 2.5, 50 | 9/12 | 0.073 | 8.5 | không tốt hơn, chậm gấp 2.3 lần |
+  | 7.5, 50 | 11/12 | 0.021 | 8.7 | chữ **đậm quá** và màu bão hòa (`TOTAL 34.30` ra xanh dương đậm), lệch hẳn kiểu in hóa đơn |
+
+- **Quyết định: 2.5 / 20.**
+  - Hơn kém nhau chỉ 1 mẫu trên 12, nằm trong nhiễu của mẫu nhỏ.
+  - Test Set 2 cần ảnh giả **trông thật**. Cấu hình 7.5 cho chữ đậm và màu lạ, khiến ảnh giả dễ bị phát hiện chỉ vì kiểu chữ.
+  - Đây là mặc định chính thức của demo inpainting TD-2, dễ bảo vệ hơn tham số tự chỉnh, và nhanh gấp 2.3 lần.
+- **Ghi cho báo cáo:** trên cùng 12 mẫu, AnyText viết sai nhiều hơn TD-2 (`21/01/2016`, `BM192.51`, `$4.50`, `3 46`). Số chính thức lấy từ OCR của đủ 250 cặp sau khi chạy xong.
+- **Chạy đủ (nb07-textdiffuser v1, Save & Run All):**
+  - 249/250 mẫu, 3.7 s/ảnh, khoảng 15 phút. Mẫu bị bỏ là `td2_rep_test_X51008099088_03` (chữ `6×`, có dấu × ngoài ASCII). Có 5 chữ được chuẩn hóa NFKC.
+  - `qa_synth`: 0 lỗi nặng; kiểm tra cặp AnyText đạt 249/249 (pristine trùng, mask TD-2 chứa mask AnyText).
+  - OCR viết đúng: TD-2 69.1% (replacement 62.6%, insertion 84.0%), AnyText 40.8% (38.3% / 46.7%). Mốc OCR trên ảnh gốc là 88.5%.
+
+
+## #17 — NB8-2 (release), 30/11/2026: chạy hơn 25 phút, không in gì
+- **Triệu chứng:** NB8-2 chạy hơn 25 phút mà không in dòng nào, trong khi hướng dẫn ghi "~5–10 phút".
+- **Nguyên nhân:**
+  - Không phải lỗi tên notebook. Đường dẫn input dùng slug có gạch nối (`/kaggle/input/notebooks/mitepiccagole/nb02-lama/...`). Tên hiển thị trên giao diện có thể dùng gạch dưới, nhưng script so theo slug. Nếu lệch, script đã dừng ngay với `[STOP] attached notebook outputs ... != expected`.
+  - Script chép tuần tự hàng chục nghìn file PNG (vài GB) từ `/kaggle/input`. Ổ này là ổ mạng nên mỗi file nhỏ tốn thời gian chờ.
+  - Script không in tiến độ, và con số ước lượng trong hướng dẫn quá lạc quan.
+- **Cách sửa (commit này):**
+  - `assemble_release.py` lập danh sách trước (in `[plan] N files`), rồi chép song song bằng 16 thread, in tiến độ và ETA mỗi 2000 file.
+  - Bước so file trùng cũng chạy song song.
+  - Ước lượng trong NB8 sửa thành ~20–40 phút.
+- **Phát hiện kèm theo:** nb04-sd15 trên Kaggle có **Version 2**, trong khi bảng phát hành ghi v1.
+  - Mỹ xác nhận v1 là lần chạy bị ngắt; v2 là bản đầy đủ, và nb05-jpeg v5 cũng gắn v2.
+  - `qa/sd15_report.json` của v2 khớp đúng các số đã ghi ở #14: 500/100/200, 0 lỗi, 12 flag (cùng 12 id), cặp LaMa 300/300.
+  - Bảng phát hành giờ ghi **nb04-sd15 = 2**.
+- **Kết quả lần chạy thử (chưa có bản sửa này):** sau ~25 phút chép xong 1.5 GB thì dừng với `[STOP] same file, different content in two notebooks: data_synth/splits/split_summary.json: nb01-prep != nb06-tsroie`.
+  - Nguyên nhân: nb01 chạy split khi chưa có T-SROIE nên ghi `"tsroie": {}`, còn nb06 ghi đủ số 998/255/326. Hai bản chỉ khác ở chỗ đó. Các file danh sách (`findit2_clean_*.txt`) trùng từng byte, không bị báo.
+  - Cách sửa:
+    - Với file JSON, nếu một bản **chứa trọn** bản kia (giống hệt, chỉ khác ở các trường rỗng của bản kia), giữ bản đầy đủ hơn. Việc chọn này được ghi vào `RELEASE.json → resolved_duplicates`. Mọi khác biệt khác vẫn dừng.
+    - Bước so file trùng chạy **trước** khi chép, nên nếu có xung đột thật thì dừng sau vài giây chứ không phải sau 25 phút. Khi dừng, script không tạo thư mục output.
+- **Bài học:** kiểm tra nào rẻ thì chạy trước, việc nặng (chép dữ liệu) để sau.
+
+
+## #18 — Tạo Dataset từ output nb08-release v1, 30/11/2026: `502 Server Error` (`DatasetService/CreateDataset`)
+- **Triệu chứng:** *Output → New Dataset* (và cả *Datasets → New Dataset → Notebook Output Files*) báo `Non-JSON response from datasets.DatasetService/CreateDataset (502)`. Chờ hơn 30 phút không thấy dataset nào được tạo. Thử nhiều lần đều hỏng.
+- **Nguyên nhân (suy đoán, không kiểm chứng được phía Kaggle):** output gồm 19,326 file lẻ (1.45 GB). Server Kaggle xử lý quá lâu nên bị hết thời gian chờ. Nội dung output không có lỗi: NB8-3 đã `[OK]` cả 19,326 file.
+- **Cách sửa (commit này):** notebook mới `09_pack_release` cùng `scripts/pack_release.py`.
+  - Đóng gói **đúng** output của nb08 v1 thành 2 file tar, không nén thêm và tất định (cùng input cho ra cùng tar). Kèm `TARS.sha256` và `PACK.json`.
+  - Trước khi đóng gói, kiểm tra mã `RELEASE.json` (`25e3441f…`) và toàn bộ `SHA256SUMS`. Sau khi đóng gói, đọc lại từng file trong tar để so mã.
+  - Dataset tạo từ output chỉ có vài file nên ổn định hơn, tải về cũng nhanh hơn.
+  - Bản phát hành vẫn là nb08 v1, tar chỉ là cách vận chuyển.
+- **Lưu ý:** một session nháp chạy lại NB8-2 sẽ tạo `RELEASE.json` mới (khác `created_utc`) nên mã khác. Mã chuẩn là của **Version 1** đã lưu, lấy từ tab Output.
+- **Kết quả (nb09-pack v1, 30/11):** nguồn `[OK] all 19326 files match`, 2 tar (1.38 GB + 0.12 GB), mọi file trong tar khớp, `sha256sum -c TARS.sha256` OK. Tạo Dataset `difdl-synth-v2` từ output **thành công ngay lần đầu** (Dataset v1).
+- **Bài học:** đừng phát hành hàng chục nghìn file lẻ qua giao diện web. Đóng gói thành ít file lớn, kèm checksum cho cả tar lẫn nội dung bên trong.
 
 ---
 

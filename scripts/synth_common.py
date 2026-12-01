@@ -50,8 +50,10 @@ def _is_findit2(d: Path) -> bool:
 
 
 def _is_tsroie(d: Path) -> bool:
-    return (d / "images").is_dir() and (d / "masks").is_dir() and "sroie" in d.name.lower() \
-        and any((d / "images").glob("*.jpg"))
+    # "sroie" anywhere in the path: a Kaggle dataset may be /kaggle/input/<slug>/ (files at the root) or
+    # /kaggle/input/<slug>/T-SROIE_test/. Split dirs (our own tsroie/<split>/ layout from notebook 06) are excluded.
+    return d.name not in SPLITS and "sroie" in str(d).lower() and (d / "images").is_dir() \
+        and (d / "masks").is_dir() and any((d / "images").glob("*.jpg"))
 
 
 def resolve_findit2_root(p, base: Path = KAGGLE_INPUT) -> Path:
