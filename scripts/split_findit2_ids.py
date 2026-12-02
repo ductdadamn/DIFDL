@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT / "data_synth" / "splits")
     ap.add_argument("--strict", action="store_true",
                     help="exit 1 if a receipt ID appears in two findit2 splits (default: keep it in the earliest split)")
+    ap.add_argument("--require-tsroie", action="store_true",
+                    help="exit 1 if T-SROIE is not found or its split counts differ from 998/255/326 (notebook 06)")
     args = ap.parse_args()
     args.findit2_root = resolve_findit2_root(args.findit2_root)
     args.tsroie_root = resolve_tsroie_root(args.tsroie_root)
@@ -100,6 +102,10 @@ def main():
             print(f"[WARN] findit2 clean {s}: {summary['findit2_clean'][s]} (expected {EXPECTED_CLEAN[s]})")
         if ts_imgs and summary["tsroie"][s] != EXPECTED_TSROIE[s]:
             print(f"[WARN] T-SROIE {s}: {summary['tsroie'][s]} (expected {EXPECTED_TSROIE[s]})")
+            if args.require_tsroie:
+                errors.append(f"T-SROIE {s}: {summary['tsroie'][s]} images, expected {EXPECTED_TSROIE[s]}")
+    if args.require_tsroie and not ts_imgs:
+        errors.append(f"--require-tsroie: no T-SROIE images found (tsroie root = {args.tsroie_root})")
     if errors:
         print("[FAIL] " + "\n[FAIL] ".join(errors))
         sys.exit(1)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Automatic QA + contact sheet for generated findit2 samples (LaMa / SD-1.5 / AnyText).
+"""Automatic QA + contact sheet for generated findit2 samples (LaMa / SD-1.5 / AnyText / TextDiffuser-2).
 
 Checks per manifest entry:
   - images/, masks/, pristine/ files exist, are 512x512, mask non-empty
@@ -57,7 +57,7 @@ def main():
     ap.add_argument("--sheet-n", type=int, default=24, help="rows in the contact sheet")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--pair-root", type=Path, default=None,
-                    help="sd15: dir holding lama/<split>/{masks,pristine} to verify the LaMa pairs")
+                    help="sd15: dir holding lama/<split>/{masks,pristine} to verify the LaMa pairs; textdiffuser: dir holding anytext/test/{masks,pristine} (same pristine, TD mask must contain the AnyText mask)")
     args = ap.parse_args()
     manifest = args.manifest or args.out / f"manifest_{args.gen}.jsonl"
     entries = [e for e in read_jsonl(manifest) if e["gen"] == args.gen]
@@ -120,6 +120,24 @@ def main():
             extra["paired_checked"] = n_pair
     if args.gen in ("anytext", "textdiffuser") and any(e["split"] != "test" for e in entries):
         hard[f"{args.gen}_outside_test"].append(f"manifest contains non-test {args.gen} rows")
+    if args.gen == "textdiffuser":
+        sk = args.out / "qa" / "textdiffuser_skipped.jsonl"
+        extra["skipped_unencodable"] = len(read_jsonl(sk)) if sk.exists() else None
+        gp = args.out / "textdiffuser" / "gen_params.json"
+        extra["gen_params"] = json.loads(gp.read_text()) if gp.exists() else None
+        if not gp.exists() and ok_entries:
+            hard["textdiffuser_outputs_without_gen_params"].append(str(args.out / "textdiffuser"))
+        if args.pair_root:
+            n_pair = 0
+            for e, p in ok_entries:
+                ap_ = sample_paths(args.pair_root, {**e, "id": e["pair_id"], "gen": "anytext"})
+                if not (ap_["masks"].exists() and ap_["pristine"].exists()):
+                    hard["pair_missing_anytext"].append(e["id"]); continue
+                m_any, m_td = load(ap_["masks"], "L") > 127, load(p["masks"], "L") > 127
+                if not np.array_equal(load(ap_["pristine"]), load(p["pristine"])) or (m_any & ~m_td).any():
+                    hard["pair_differs_from_anytext"].append(e["id"])
+                n_pair += 1
+            extra["paired_checked"] = n_pair
 
     rng = np.random.default_rng(args.seed)
     pick = rng.choice(len(ok_entries), size=min(args.sheet_n, len(ok_entries)), replace=False) if ok_entries else []

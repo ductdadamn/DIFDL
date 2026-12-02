@@ -10,6 +10,9 @@ checkpoints/
 
 # === Du lieu sinh moi, mask & ket qua thuc nghiem ===
 data_synth/
+data_synth_stress/
+difdl_data_ocr_*/
+difdl-synth-*/
 ocr_mask/
 findit2_test_qf*/
 exp_out/
@@ -27,6 +30,7 @@ outputs/
 *.npy
 *.npz
 *.zip
+*.tar
 *.tar.gz
 
 # === Logs & tracking ===

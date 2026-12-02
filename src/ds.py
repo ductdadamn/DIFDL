@@ -115,23 +115,18 @@ def multi_jpeg(img, num_jpeg, min_qf, upper_bound, jpeg_record=None):
         img = img.convert('RGB')
         try:
             dct_y, _, _ = load(tmp.name, normalized=False)
-        except:
-            with tempfile.NamedTemporaryFile(delete=True) as tmp1:
+        except Exception:
+            with tempfile.NamedTemporaryFile(delete=True, suffix='.jpg') as tmp1:
                 qf = 100
                 qf_record = [100]
-                im_ori.save_ckpt(tmp1, "JPEG", quality=qf)
-                img = Image.open(tmp1)
+                im_ori.save(tmp1.name, "JPEG", quality=qf)
+                img = Image.open(tmp1.name)
                 img = img.convert('RGB')
                 dct_y, _, _ = load(tmp1.name, normalized=False)
 
     # dct_y [h, w, nb]
     rows, cols, _ = dct_y.shape
-    dct = np.empty(shape=(8 * rows, 8 * cols))
-    for j in range(rows):
-        for i in range(cols):
-            dct[8 * j: 8 * (j + 1), 8 * i: 8 * (i + 1)] = dct_y[j, i].reshape(8, 8)
-    # dct to int32
-    dct = np.int32(dct)
+    dct = dct_y.reshape(rows, cols, 8, 8).transpose(0, 2, 1, 3).reshape(8 * rows, 8 * cols).astype(np.int32)
     return dct, img, qf_record
 
 

@@ -13,6 +13,10 @@ tables are exactly what a detector (ADCD-Net's DCT branch) will read. Idempotent
 
 Kaggle (CPU):  python scripts/make_jpeg_stress.py --src auto --out /kaggle/working/data_synth_stress
 Local:         python scripts/make_jpeg_stress.py --src data_synth --out data_synth_stress --gens lama anytext
+
+T-SROIE (notebook 06 output tsroie/test/images/*.jpg) is ALREADY JPEG: its QF70/50 copies are a second compression
+(decode -> re-encode on the same 8x8 grid = "re-upload" scenario), not one pass from a lossless source. The manifest
+records this per generator under "sources"; report T-SROIE stress results separately.
 """
 
 from __future__ import annotations
@@ -104,11 +108,15 @@ def main():
 
     summary = {"encoder": {"pillow": PIL.__version__, "libjpeg_turbo": features.version("libjpeg_turbo"),
                            "subsampling": "4:2:0", "optimize": False, "progressive": False,
-                           "passes": 1, "source": "lossless PNG"},
-               "qf": args.qf, "sets": {}}
+                           "passes": 1},
+               "qf": args.qf, "sources": {}, "sets": {}}
     bad = []
     for gen, tdir in tests.items():
-        ids = sorted(p.stem for p in (tdir / "images").glob("*.png"))
+        srcs = {p.stem: p for p in sorted((tdir / "images").glob("*.png")) + sorted((tdir / "images").glob("*.jpg"))}
+        ids = sorted(srcs)
+        exts = sorted({p.suffix for p in srcs.values()})
+        summary["sources"][gen] = "lossless PNG" if exts == [".png"] else \
+            f"{'/'.join(exts)}: already-JPEG sources are re-encoded (double compression)"
         if args.limit:
             ids = ids[:args.limit]
         has_pristine = (tdir / "pristine").is_dir()
@@ -119,7 +127,7 @@ def main():
                 mask_src = tdir / "masks" / f"{sid}.png"
                 if not mask_src.exists():
                     bad.append(f"{gen}/{sid}: mask missing"); continue
-                jobs = [("images", tdir / "images" / f"{sid}.png")]
+                jobs = [("images", srcs[sid])]
                 if has_pristine and (tdir / "pristine" / f"{sid}.png").exists():
                     jobs.append(("pristine", tdir / "pristine" / f"{sid}.png"))
                 for kind, p in jobs:
