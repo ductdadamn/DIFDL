@@ -6,7 +6,7 @@
 - **Triết lý:** **100% miền Tài liệu & Hóa đơn (Document/Receipt)**, lý giải xử lý tín hiệu chặt chẽ – thực nghiệm công bằng – dễ bảo vệ trong 15 phút; mọi ý tưởng mở rộng ngoài phạm vi đẩy vào Chương 5 (*Future Work*).
 - **Các mốc cứng (Hard Deadlines):**
   - `29/11/2026`: Báo cáo tiến độ 1 — **ĐÃ XONG Mốc 0** (`Mean Val F1 = 0.6130` trên `RTX 5060 Ti 16GB`), EDA, dữ liệu đa Generator & bảng Zero-shot.
-  - `06/12/2026`: Mốc 1 (Data Adaptation Baseline — Đa Generator 60/40 + vá `LovaszLoss`).
+  - `06/12/2026`: Mốc 1 (Data Adaptation Baseline — Đa Generator 60/40 + vá `LovaszLoss`) — **ĐÃ XONG (`02/12`)** (`Receipt Mean Val F1 = 0.9241 @ Ep 23`: `T-SROIE 0.8832`, `LaMa 0.9362`, `SD-1.5 0.9531`, `DocTamper Retention 0.7694`, lưu tại `results_moc1/`).
   - `13/12/2026`: Mốc 2 (`ADCDNetWithBGSRM` + Ablation `Vanilla SRM` vs `BG-SRM` + đánh giá đủ 4 tập Test).
   - `20/12/2026`: **Code & Experiment Freeze** (`v1.0-freeze`).
   - `12/01/2027`: Nộp báo cáo chính thức.
@@ -48,7 +48,7 @@ Toàn bộ dữ liệu hóa đơn chia tách tuyệt đối theo ID gốc của 
 
 ## 4. Ba Mốc Thực nghiệm & Thước đo
 1. **Mốc 0 — Sanity-check Reproduction *(ĐÃ HOÀN TẤT `29/11` — `reproduce_adcd/`)*:** Chạy `src/main.py` nguyên bản repo tác giả từ `weights/docres.pkl` trên **20% `DocTamperV1` (`24.000` mẫu)** trong **20 epochs** (`RTX 5060 Ti 16GB`, `bs=8, accum=2`, `peak 6.66 GB`): `Mean Val F1: 0.2649 → 0.6130 (Ep 17) / 0.6109 (Ep 20)`, `TestingSet: 0.6586`, `FCD: 0.6208`, `SCD: 0.5877`.
-2. **Mốc 1 — Data Adaptation Baseline:** Fine-tune `ADCD-Net` nguyên bản (+ vá `LovaszLoss`) từ `weights/ADCDNet.pth` trên tập 60/40 đa Generator (`min_qf=65`, `~4.5–5.5h` trên `RTX 5060 Ti`).
+2. **Mốc 1 — Data Adaptation Baseline *(ĐÃ HOÀN TẤT `02/12` — `results_moc1/`)*:** Fine-tune `ADCD-Net` nguyên bản (+ vá `LovaszLoss`) từ `weights/ADCDNet.pth` trên tập 60/40 đa Generator (`25 epochs`, `bs=8, accum=4`, `lr=1e-5 -> 1e-6`, `min_qf=65`, `seed=42`, `~6h23m` trên `RTX 5060 Ti 16GB`, `Peak 6.66 GB`): **Best Ep 23** đạt `Receipt Mean Val F1 = 0.9241` (`IoU = 0.8735`: `T-SROIE 0.8832`, `LaMa 0.9362`, `SD-1.5 0.9531`), giữ vững `DocTamper = 0.7694`, `loss_iou` giảm mượt `0.300 -> 0.191`.
 3. **Mốc 2 — Proposed & Ablation (`ADCDNetWithBGSRM`):** Fine-tune thêm nhánh `BG-SRM` trên **cùng dữ liệu, bản vá `LovaszLoss` & siêu tham số** với Mốc 1, kèm ablation `Vanilla SRM` vs. `BG-SRM`.
 - **Baselines đối chiếu:** `TruFor` (Zero-shot), `DTD` (Zero-shot), `ADCD-Net` gốc (Zero-shot).
 - **Metrics:** Pixel-F1 & IoU (ảnh giả), Image-level ROC-AUC (toàn tập), Image-level FPR $\downarrow$ (183 ảnh sạch), Stress Test `QF=70, 50`.
@@ -87,5 +87,6 @@ Toàn bộ dữ liệu hóa đơn chia tách tuyệt đối theo ID gốc của 
 - `MASTER_PLAN.md`: Kế hoạch 8 tuần chi tiết, Generator Zoo, lý thuyết tần số & cấu trúc báo cáo 5 chương.
 - `TIEN_DO_CONG_VIEC.csv`: Bảng phân công 32 đầu việc của 7 thành viên.
 - `reproduce_adcd/`: Kết quả Mốc 0 (`metrics_epoch.csv`, `run_config.json`, `subset_20pct_ids.json`, `moc0_curves_report.png`).
-- `scripts/poc_option_b.py` & `scripts/plot_moc0_curves.py`: Script PoC & vẽ đồ thị Mốc 0.
+- `results_moc1/`: Kết quả Mốc 1 (`metrics_epoch.csv`, `run_config.json`, `moc1_curves.png`, `moc1_curves_report.png`).
+- `scripts/poc_option_b.py`, `scripts/plot_moc0_curves.py` & `scripts/plot_moc1_curves.py`: Script PoC & vẽ đồ thị Mốc 0/1.
 - `src/cfg.py`, `src/ds.py`, `src/main.py`, `src/model/model.py`, `src/loss/lovasz_loss.py`: Pipeline huấn luyện `ADCD-Net`.
