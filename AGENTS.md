@@ -89,4 +89,5 @@ Toàn bộ dữ liệu hóa đơn chia tách tuyệt đối theo ID gốc của 
 - `reproduce_adcd/`: Kết quả Mốc 0 (`metrics_epoch.csv`, `run_config.json`, `subset_20pct_ids.json`, `moc0_curves_report.png`).
 - `results_moc1/`: Kết quả Mốc 1 (`metrics_epoch.csv`, `run_config.json`, `moc1_curves.png`, `moc1_curves_report.png`).
 - `scripts/poc_option_b.py`, `scripts/plot_moc0_curves.py` & `scripts/plot_moc1_curves.py`: Script PoC & vẽ đồ thị Mốc 0/1.
-- `src/cfg.py`, `src/ds.py`, `src/main.py`, `src/model/model.py`, `src/loss/lovasz_loss.py`: Pipeline huấn luyện `ADCD-Net`.
+- `scripts/run_moc2_srm.py` & `scripts/verify_bgsrm.py`: Pipeline huấn luyện Mốc 2 (`bgsrm` / `vanilla` ablation) & bộ kiểm thử vật lý/gradient/AMP.
+- `src/cfg.py`, `src/ds.py`, `src/ds_hybrid.py`, `src/main.py`, `src/model/model.py`, `src/model/srm.py`, `src/loss/lovasz_loss.py`: Pipeline huấn luyện `ADCD-Net` & `ADCDNetWithBGSRM`.
