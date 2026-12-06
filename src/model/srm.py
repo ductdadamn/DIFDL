@@ -5,6 +5,9 @@ and 8x8 block JPEG quantization artifacts (FPH). Prevents collapsing into edge d
   1. ImageNet denormalization -> [0, 255] luma + SRM high-pass + strict [-3, +3] truncation.
   2. Background-guided local noise variance deviation referenced against pure paper (ocr_mask == 0).
   3. Zero-initialized residual feature modulation (1 + srm_scale) * feat + srm_bias.
+  4. Saturation guard: clipped pixels (ink at 0, blown-out paper at 255) carry no noise, so a window
+     that is mostly clipped gets bg_dev = 0 and is left out of the paper reference, instead of reading
+     as -3 like an AI over-smoothed region.
 """
 
 from __future__ import annotations
@@ -74,6 +77,8 @@ class SRMHighFreqBranch(nn.Module):
         hidden_channels: int = 16,
         eps: float = 1e-4,
         log_delta: float = 0.05,
+        sat_low: float = 2.0,
+        sat_high: float = 253.0,
     ):
         super().__init__()
         if mode not in self.VALID_MODES:
@@ -88,6 +93,8 @@ class SRMHighFreqBranch(nn.Module):
         self.hidden_channels = int(hidden_channels)
         self.eps = float(eps)
         self.log_delta = float(log_delta)
+        self.sat_low = float(sat_low)
+        self.sat_high = float(sat_high)
 
         # Match exact normalization in src/ds.py:227: mean=(0.485, 0.455, 0.406), std=(0.229, 0.224, 0.225)
         self.register_buffer(
@@ -119,8 +126,10 @@ class SRMHighFreqBranch(nn.Module):
         nn.init.zeros_(self.srm_bias.bias)
 
     @torch.no_grad()
-    def _build_bg_mask(self, ocr_mask: torch.Tensor | None, v_loc: torch.Tensor) -> torch.Tensor:
-        """Select clean background paper pixels while guarding against pad_collate borders & all-text crops."""
+    def _build_bg_mask(
+        self, ocr_mask: torch.Tensor | None, v_loc: torch.Tensor, valid: torch.Tensor
+    ) -> torch.Tensor:
+        """Select clean, unsaturated background paper pixels, guarding against pad_collate borders & all-text crops."""
         bsz, _, h, w = v_loc.shape
         device = v_loc.device
         if ocr_mask is None:
@@ -142,19 +151,21 @@ class SRMHighFreqBranch(nn.Module):
         # Exclude zero-padded borders created by pad_collate (constant zero regions have v_loc == 0)
         non_pad = (v_loc.mean(dim=1, keepdim=True) > 1e-6).float()
 
-        m1 = eroded_bg * non_pad
-        m2 = raw_bg * non_pad
-        m3 = raw_bg
+        m1 = eroded_bg * non_pad * valid
+        m2 = raw_bg * non_pad * valid
+        m3 = raw_bg * valid
+        m4 = valid  # blown-out paper: fall back to every unsaturated pixel rather than to clipped ones
         ones = torch.ones_like(raw_bg)
 
         c1 = m1.sum(dim=(2, 3), keepdim=True)
         c2 = m2.sum(dim=(2, 3), keepdim=True)
         c3 = m3.sum(dim=(2, 3), keepdim=True)
+        c4 = m4.sum(dim=(2, 3), keepdim=True)
 
         bg_mask = torch.where(
             c1 >= 64.0,
             m1,
-            torch.where(c2 >= 16.0, m2, torch.where(c3 >= 1.0, m3, ones)),
+            torch.where(c2 >= 16.0, m2, torch.where(c3 >= 1.0, m3, torch.where(c4 >= 1.0, m4, ones))),
         )
         return bg_mask
 
@@ -185,7 +196,12 @@ class SRMHighFreqBranch(nn.Module):
                 stride=1,
             ).clamp_min(0.0)
 
-            bg_mask = self._build_bg_mask(ocr_mask, v_loc)
+            # A window that is mostly clipped (<= sat_low or >= sat_high) has no measurable grain
+            sat = ((gray_255 <= self.sat_low) | (gray_255 >= self.sat_high)).float()
+            sat_frac = F.avg_pool2d(F.pad(sat, (pad, pad, pad, pad), mode="reflect"), kernel_size=self.local_win, stride=1)
+            valid = (sat_frac < 0.5).float()
+
+            bg_mask = self._build_bg_mask(ocr_mask, v_loc, valid)
             v_bg = (v_loc * bg_mask).sum(dim=(2, 3), keepdim=True) / bg_mask.sum(
                 dim=(2, 3), keepdim=True
             ).clamp_min(1.0)
@@ -194,7 +210,7 @@ class SRMHighFreqBranch(nn.Module):
             sigma_bg = torch.sqrt(v_bg + self.eps)
             bg_dev = torch.log((sigma_loc + self.log_delta) / (sigma_bg + self.log_delta)).clamp(
                 -3.0, 3.0
-            )
+            ) * valid
             return res_trunc, bg_dev
 
     def forward(
