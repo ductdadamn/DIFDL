@@ -4,7 +4,8 @@
 Checks:
   1. Physics test: denormalization -> [0,255] clamping at +/-3, BG-SRM != Edge Detection,
      over-smoothing < -1.0, high-noise > +0.3, scale invariance across paper noise levels,
-     and safety on edge-case ocr_masks (all-ones, all-zeros, zero-padded borders).
+     clipped ink / blown-out paper ~0 (saturation guard), and safety on edge-case ocr_masks
+     (all-ones, all-zeros, zero-padded borders).
   2. Zero-init bit-exact equivalence against ADCDNet.pth + exact SRM parameter counts
      (vanilla=993, bgsrm=1425).
   3. 2-step fp16 AMP + activation checkpointing gradient flow test (all srm_branch params
@@ -96,6 +97,28 @@ def test_physics():
         assert invariance_vals[sig][1] < -1.0
         assert invariance_vals[sig][2] > 0.3
 
+    # Saturation guard: clipped ink (0) and blown-out paper (255) are flat but carry no noise, so they
+    # must read ~0, not -3 like the AI over-smoothed patch (which is flat but unsaturated, at 235).
+    rng = np.random.default_rng(7)
+    sat_np = np.full((128, 128, 1), 235.0, dtype=np.float32) + rng.normal(0.0, 1.2, (128, 128, 1))
+    sat_ocr = np.zeros((128, 128), dtype=np.uint8)
+    sat_np[16:40, 16:48] = -20.0 + rng.normal(0.0, 1.2, (24, 32, 1))  # ink clipped to 0
+    sat_ocr[16:40, 16:48] = 1
+    sat_np[16:48, 80:112] = 270.0 + rng.normal(0.0, 1.2, (32, 32, 1))  # paper clipped to 255
+    sat_np[80:112, 16:48] = 235.0  # AI over-smoothed, unsaturated
+    sat_u8 = np.repeat(np.clip(np.rint(sat_np), 0, 255).astype(np.uint8), 3, axis=2)
+    _, sat_dev = branch.extract_srm_features(
+        img_totsr(Image.fromarray(sat_u8)).unsqueeze(0), torch.from_numpy(sat_ocr)[None, None].long()
+    )
+    ink_mean = sat_dev[0, :, 22:34, 22:42].mean().item()
+    blown_mean = sat_dev[0, :, 22:42, 86:106].mean().item()
+    sat_smooth = sat_dev[0, :, 86:106, 22:42].mean().item()
+    sat_bg = sat_dev[0, :, 56:72, 56:76].mean().item()
+    assert abs(ink_mean) < 0.15, f"Clipped ink must not look over-smoothed, got bg_dev {ink_mean:.4f}"
+    assert abs(blown_mean) < 0.15, f"Blown-out paper must not look over-smoothed, got bg_dev {blown_mean:.4f}"
+    assert sat_smooth < -1.0, f"Unsaturated flat AI patch must still read < -1.0, got {sat_smooth:.4f}"
+    assert abs(sat_bg) < 0.15, f"Paper next to clipped regions must stay near 0, got {sat_bg:.4f}"
+
     # Edge-case ocr_mask & zero-padded border resilience
     img_pad = img_t.clone()
     img_pad[:, :, 96:, :] = 0.0
@@ -113,7 +136,8 @@ def test_physics():
     print(
         f"      PASS | res=[{res_trunc.min():.2f},{res_trunc.max():.2f}] | "
         f"bg={bg_mean:+.3f}, smooth={smooth_mean:+.3f}, noisy={noisy_mean:+.3f} | "
-        f"sigma0.6/1.2 noisy=({invariance_vals[0.6][2]:+.3f}, {invariance_vals[1.2][2]:+.3f})"
+        f"sigma0.6/1.2 noisy=({invariance_vals[0.6][2]:+.3f}, {invariance_vals[1.2][2]:+.3f}) | "
+        f"clipped ink={ink_mean:+.3f}, blown paper={blown_mean:+.3f}"
     )
 
 
