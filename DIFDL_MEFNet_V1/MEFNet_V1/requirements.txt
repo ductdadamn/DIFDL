@@ -1,0 +1,4 @@
+# Install matching torch + torchvision for your GPU separately (see README).
+numpy>=1.26
+Pillow>=10
+scikit-learn>=1.4
