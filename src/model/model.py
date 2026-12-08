@@ -160,16 +160,24 @@ class ADCDNetWithBGSRM(ADCDNet):
         trunc_threshold: float = 3.0,
         local_win: int = 9,
         srm_hidden: int = 16,
+        sat_guard: bool = False,
+        sat_low: float = 1.0,
+        sat_high: float = 254.5,
         **kwargs,
     ):
         super().__init__(**kwargs)
         loc_out_dim = kwargs.get("loc_out_dim", 96)
+        self.srm_mode = srm_mode
+        self.sat_guard = bool(sat_guard)
         self.srm_branch = SRMHighFreqBranch(
             mode=srm_mode,
             out_channels=loc_out_dim,
             trunc_threshold=trunc_threshold,
             local_win=local_win,
             hidden_channels=srm_hidden,
+            sat_guard=sat_guard,
+            sat_low=sat_low,
+            sat_high=sat_high,
         )
 
     def forward(self, img, dct, qt, mask, ocr_mask, is_train=True):

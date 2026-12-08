@@ -47,6 +47,9 @@ def parse_args():
     ap.add_argument("--srm-lr", type=float, default=1e-4, help="Learning rate for srm_branch.* only")
     ap.add_argument("--srm-trunc", type=float, default=3.0, help="SRM clamping threshold in [0,255] luma units")
     ap.add_argument("--srm-win", type=int, default=9, help="Odd local window size for BG-SRM variance")
+    ap.add_argument("--srm-sat-guard", action="store_true", help="Enable BG-SRM Saturation Guard (excludes clipped ink/paper)")
+    ap.add_argument("--srm-sat-low", type=float, default=1.0, help="Lower luma saturation bound when --srm-sat-guard is set")
+    ap.add_argument("--srm-sat-high", type=float, default=254.5, help="Upper luma saturation bound when --srm-sat-guard is set")
     ap.add_argument("--data-synth-root", type=Path, default=None, help="Path to data_synth/ (auto-detected if omitted)")
     ap.add_argument("--ocr-root", type=Path, default=None, help="Path to ocr_mask/ (auto-detected if omitted)")
     ap.add_argument("--tsroie-root", type=Path, default=None, help="Path to T-SROIE_test/ or data_synth/tsroie/")
@@ -75,8 +78,17 @@ def parse_args():
     ap.add_argument("--val-limit", type=int, default=0, help="Cap receipt val samples per set (for smoke test)")
     ap.add_argument("--skip-epoch0-eval", action="store_true", help="Skip Epoch 0 zero-init baseline evaluation")
     args = ap.parse_args()
+    if args.srm_mode == "vanilla" and args.srm_sat_guard:
+        raise ValueError("--srm-sat-guard only applies to --srm-mode bgsrm (vanilla SRM does not compute bg_dev).")
     if args.out_dir is None:
-        args.out_dir = repo_root / "exp_out" / f"moc2_{args.srm_mode}_6040"
+        if args.srm_mode == "bgsrm" and args.srm_sat_guard:
+            if args.srm_sat_low == 1.0 and args.srm_sat_high == 254.5:
+                tag = "moc2_bgsrm_satguard_6040"
+            else:
+                tag = f"moc2_bgsrm_sat{int(round(args.srm_sat_high))}_6040"
+        else:
+            tag = f"moc2_{args.srm_mode}_6040"
+        args.out_dir = repo_root / "exp_out" / tag
     return args
 
 
@@ -162,6 +174,9 @@ def preflight_check(args):
         srm_mode=args.srm_mode,
         trunc_threshold=args.srm_trunc,
         local_win=args.srm_win,
+        sat_guard=args.srm_sat_guard,
+        sat_low=args.srm_sat_low,
+        sat_high=args.srm_sat_high,
     )
     _, backbone_params, srm_params = split_param_groups(probe_model, args.lr, args.srm_lr)
     n_backbone = sum(p.numel() for p in backbone_params)
@@ -188,7 +203,11 @@ def preflight_check(args):
     )
     print(f"  Zero-leakage IDs    : {leak_stats}")
     print(f"  Model & Params      : total={n_backbone + n_srm:,} (pretrained={n_backbone:,}, srm_branch={n_srm:,})")
-    print(f"  SRM config          : mode={args.srm_mode}, trunc=+/-{args.srm_trunc}, local_win={args.srm_win}")
+    print(
+        f"  SRM config          : mode={args.srm_mode}, trunc=+/-{args.srm_trunc}, local_win={args.srm_win}, "
+        f"sat_guard={args.srm_sat_guard}"
+        + (f" [{args.srm_sat_low}, {args.srm_sat_high}]" if args.srm_sat_guard else "")
+    )
     print(
         f"  Differential LR     : backbone/out_head={args.lr}, srm_branch={args.srm_lr}, "
         f"min_lr={args.min_lr}, wd={args.weight_decay}"
@@ -406,6 +425,9 @@ def worker_main(
         srm_mode=args.srm_mode,
         trunc_threshold=args.srm_trunc,
         local_win=args.srm_win,
+        sat_guard=args.srm_sat_guard,
+        sat_low=args.srm_sat_low,
+        sat_high=args.srm_sat_high,
     )
     missing_srm, _ = raw_model.load_pretrained_adcdnet(str(args.ckpt))
     if rank == 0:
@@ -441,7 +463,8 @@ def worker_main(
     ckpt_dir = out_dir / "ckpt"
     tb_dir = out_dir / "tb_log"
     csv_path = out_dir / "metrics_epoch.csv"
-    png_path = out_dir / f"moc2_{args.srm_mode}_curves.png"
+    plot_tag = f"{args.srm_mode}_satguard" if (args.srm_mode == "bgsrm" and args.srm_sat_guard) else args.srm_mode
+    png_path = out_dir / f"moc2_{plot_tag}_curves.png"
 
     tb_writer = None
     if rank == 0:
@@ -598,7 +621,7 @@ def worker_main(
             writer.writeheader()
             writer.writerows(history_rows)
 
-        maybe_plot_curves(history_rows, png_path, args.srm_mode)
+        maybe_plot_curves(history_rows, png_path, plot_tag)
 
         if epoch_num > 0:
             is_best = val_scores["f1_receipt_mean"] > best_f1
@@ -612,6 +635,9 @@ def worker_main(
                 "srm_trunc": args.srm_trunc,
                 "srm_win": args.srm_win,
                 "srm_lr": args.srm_lr,
+                "srm_sat_guard": args.srm_sat_guard,
+                "srm_sat_low": args.srm_sat_low,
+                "srm_sat_high": args.srm_sat_high,
                 "val_scores": val_scores,
                 "model": target_mod.state_dict(),
                 "optimizer": optimizer.state_dict(),
