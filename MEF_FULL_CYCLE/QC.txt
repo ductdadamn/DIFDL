@@ -1,0 +1,7 @@
+Original forward parity A0/A1/A2/A6: PASS
+Forward/backward A0-A7: PASS
+Python compilation: PASS
+Synthetic final full suite: 25/25 completed; no experiment failures, no fatal error
+Synthetic threshold/metric comparison to V1: PASS
+Earlier 22-run resume: 22/22 reused; final resume: first 3 reused, remaining not verified due to tool timeout
+Real DIFDL and server GPU: NOT RUN
