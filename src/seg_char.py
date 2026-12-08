@@ -93,7 +93,7 @@ def collect_project_jobs(
 
     # 3. Synthetic AI datasets under data_synth/
     synth_root = repo_root / "data_synth"
-    for gen in ("lama", "sd15", "anytext", "textdiffuser"):
+    for gen in ("lama", "sd15", "anytext", "textdiffuser", "commercial"):
         gen_dir = synth_root / gen
         if not gen_dir.is_dir():
             continue
@@ -102,6 +102,11 @@ def collect_project_jobs(
             imgs = list_images(img_dir)
             if imgs:
                 jobs.append((f"{gen}/{split}/images", imgs, ocr_root / gen / split / "images"))
+            if gen == "commercial" and split == "test":
+                full_dir = gen_dir / split / "full_regen"
+                full_imgs = list_images(full_dir)
+                if full_imgs:
+                    jobs.append((f"{gen}/{split}/full_regen", full_imgs, ocr_root / gen / split / "full_regen"))
             if include_pristine and split == "test":
                 pr_dir = gen_dir / split / "pristine"
                 pr_imgs = list_images(pr_dir)
