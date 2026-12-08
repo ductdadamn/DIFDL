@@ -60,3 +60,39 @@ nohup env TMPDIR=/dev/shm ~/workspaces/difdl_ds/envs/difdl/bin/python -u <script
 ```
 
 *(Nếu hôm nào được phép chạy quá `18:00`, chạy interactive script sẽ hỏi `[y/N]`, hoặc truyền thêm `--ignore-window`.)*
+
+---
+
+## 3. Xếp hàng Chờ Task GPU (`scripts/gpu_queue.py`)
+
+Khi **Zang** và **Quag** cùng muốn chạy nhiều job nối tiếp (tránh chạy đè làm OOM), dùng bộ xếp hàng FIFO thuần Python stdlib [scripts/gpu_queue.py](../scripts/gpu_queue.py) (không cần `pip`, trạng thái & log lưu gọn tại `~/workspaces/difdl_ds/.gpu_queue/`):
+
+* **Khóa chặt thư mục:** Chỉ cho phép `submit` và `start` bên trong `~/workspaces/difdl_ds/DIFDL`.
+* **Chặn `pip`:** Tự động từ chối mọi lệnh chứa `pip` / `pip3` / `python -m pip`.
+* **Tự kiểm tra GPU & Khung giờ:** Trước mỗi job, worker tự check `nvidia-smi` (chờ nếu VRAM compute `>= 2000 MiB`) và tự tạm dừng nhận job mới sau `18:00` cho tới `00:00` (trừ khi job có `--allow-overtime`).
+
+```bash
+cd ~/workspaces/difdl_ds/DIFDL
+
+# 1. Xếp job vào hàng đợi (tùy chọn --pass-env truyền API key bảo mật, tự xóa sau khi xong):
+python scripts/gpu_queue.py submit --owner zang --name test4_all --pass-env GEMINI_API_KEY -- \
+  bash scripts/build_all_4_testsets.sh --step all --refresh-td2 --comm-providers gemini:30
+
+# Ví dụ Quag xếp tiếp job phía sau (tự động chờ job trên xong & GPU rảnh):
+python scripts/gpu_queue.py submit --owner quag --name mefnet_eval -- \
+  ~/workspaces/difdl_ds/envs/difdl/bin/python DIFDL_MEFNet_V1/MEFNet_V1/run.py ...
+
+# 2. Bật worker chạy ngầm (chỉ bật 1 lần, tự chống chạy trùng):
+python scripts/gpu_queue.py start
+
+# 3. Theo dõi trạng thái hàng đợi, GPU & log từng job:
+python scripts/gpu_queue.py status
+python scripts/gpu_queue.py logs 0001 -f
+
+# 4. Hủy job đang chờ (không giết nhầm job đang chạy trừ khi có --kill-running):
+python scripts/gpu_queue.py cancel 0002
+
+# 5. Dừng worker sạch khi rảnh / dọn lịch sử job đã xong:
+python scripts/gpu_queue.py stop
+python scripts/gpu_queue.py clear
+```
