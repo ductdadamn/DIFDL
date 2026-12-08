@@ -361,6 +361,7 @@ def _run_job(
     env["TMPDIR"] = "/dev/shm"
     env["OMP_NUM_THREADS"] = "1"
     env["PYTHONUNBUFFERED"] = "1"
+    env["DIFDL_QUEUE_WORKER"] = "1"
 
     env_file = paths["env"] / f"{jid}.json"
     if env_file.is_file():

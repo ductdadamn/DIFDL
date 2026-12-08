@@ -96,3 +96,19 @@ python scripts/gpu_queue.py cancel 0002
 python scripts/gpu_queue.py stop
 python scripts/gpu_queue.py clear
 ```
+
+---
+
+## 4. Khóa Shell Chống Chạy Thẳng trong `~/workspaces/difdl_ds/DIFDL` (`enable_queue_guard.sh`)
+
+Để **bắt buộc** mọi lệnh `python` / `python3` bên trong `~/workspaces/difdl_ds/DIFDL` phải nộp qua `gpu_queue.py submit` (và chặn cứng `pip` / `pip3` / `-m pip`), thêm 1 dòng sau vào `~/workspaces/difdl_ds/activate_difdl.sh` hoặc `~/.bashrc`:
+
+```bash
+source ~/workspaces/difdl_ds/DIFDL/scripts/enable_queue_guard.sh
+```
+
+Khi đã bật guard:
+* Bên ngoài thư mục `DIFDL`: `python`, `python3`, `pip` hoạt động bình thường.
+* Bên trong `~/workspaces/difdl_ds/DIFDL`:
+  * Gõ thẳng `python ...` hoặc `pip ...` sẽ bị chặn và nhắc lệnh `gpu_queue.py submit` (trừ `gpu_queue.py`, `--check-only`, `--help`, `-V`, `-m py_compile` và các tiến trình do worker tự chạy).
+  * Có sẵn lệnh gõ nhanh: `qsub <ten_job> <lenh...>`, `qstat`, `qlog <id>`, `qstart`, `qcancel <id>`, `qstop`.
