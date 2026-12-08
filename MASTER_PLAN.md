@@ -203,3 +203,6 @@ Xuất 6–8 bộ hình (300 DPI) theo mẫu [poc_out/vis_comparison.png](./poc_
 2. **Môi trường & VRAM trên Server `RTX 5060 Ti 16GB` vs. Laptop `RTX 4060 8GB`:** Luôn giữ `enable_grad_checkpointing()`, `bs >= 2` (`BatchNorm1d`), `drop_last=True`; trên server Blackwell (`sm_120`) giữ nguyên PyTorch `cu128` (`bs=8..16`, `accum=4..2`, `workers=6..8`, `TMPDIR=/dev/shm`), không ghi đè `cu121`.
 3. **Backup Checkpoint & Cố định Seed:** Đồng bộ checkpoint mỗi epoch ra ngoài server và lưu seed/ID split vào `.json`.
 4. **Sync 2 buổi/tuần (`20:30 VN = 14:30 CET` Thứ 4 & Chủ nhật):** Đảm bảo Kiều tại Pháp và cả nhóm đồng bộ liên tục.
+
+
+Đố ae ở nhà biết tại sao t quyết định học ở Pháp tiếp
