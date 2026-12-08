@@ -3,12 +3,14 @@
 
 Checks:
   1. Physics test: denormalization -> [0,255] clamping at +/-3, BG-SRM != Edge Detection,
-     over-smoothing < -1.0, high-noise > +0.3, scale invariance across paper noise levels,
-     and safety on edge-case ocr_masks (all-ones, all-zeros, zero-padded borders).
+     over-smoothing < -1.0, high-noise > +0.2, scale invariance across paper noise levels,
+     Saturation Guard checks (1.0/254.5 keeps near-white 254 forged regions while zeroing
+     clipped 0/255 vs 2.0/253.0), and safety on edge-case ocr_masks / all-0 / all-255 images.
   2. Zero-init bit-exact equivalence against ADCDNet.pth + exact SRM parameter counts
-     (vanilla=993, bgsrm=1425).
+     (vanilla=993, bgsrm=1425, bgsrm+sat_guard=1425).
   3. 2-step fp16 AMP + activation checkpointing gradient flow test (all srm_branch params
      receive non-zero grads by step 2, 0 NaN/Inf, extract_forensic_maps shapes).
+  4. Backward-compatibility checkpoint load test for existing Mốc 2b (sat_guard=False).
 """
 
 from __future__ import annotations
@@ -110,10 +112,54 @@ def test_physics():
         rt, bd = branch.extract_srm_features(inp, ocr_case)
         assert torch.isfinite(rt).all() and torch.isfinite(bd).all(), f"NaN/Inf on edge case {name}"
 
+    # Saturation Guard physics comparison: (1.0, 254.5) vs (2.0, 253.0)
+    rng_sat = np.random.default_rng(7)
+    sat_np = np.full((128, 128, 1), 235.0, dtype=np.float32) + rng_sat.normal(0.0, 1.2, (128, 128, 1))
+    sat_ocr = np.zeros((128, 128), dtype=np.uint8)
+    sat_np[16:40, 16:48] = -20.0 + rng_sat.normal(0.0, 1.2, (24, 32, 1))  # clipped ink -> 0
+    sat_ocr[16:40, 16:48] = 1
+    sat_np[16:48, 80:112] = 270.0 + rng_sat.normal(0.0, 1.2, (32, 32, 1))  # blown-out paper -> 255
+    sat_np[80:112, 16:48] = 235.0  # unsaturated AI over-smoothed patch
+    sat_np[80:112, 80:112] = 254.0  # near-white LaMa-like over-smoothed patch (not clipped at 255!)
+    sat_u8 = np.repeat(np.clip(np.rint(sat_np), 0, 255).astype(np.uint8), 3, axis=2)
+    sat_img_t = img_totsr(Image.fromarray(sat_u8)).unsqueeze(0)
+    sat_ocr_t = torch.from_numpy(sat_ocr)[None, None].long()
+
+    b_sg_strict = SRMHighFreqBranch(mode="bgsrm", sat_guard=True, sat_low=1.0, sat_high=254.5).eval()
+    _, dev_strict = b_sg_strict.extract_srm_features(sat_img_t, sat_ocr_t)
+    ink_s = dev_strict[0, :, 22:34, 22:42].mean().item()
+    blown_s = dev_strict[0, :, 22:42, 86:106].mean().item()
+    smooth235_s = dev_strict[0, :, 86:106, 22:42].mean().item()
+    smooth254_s = dev_strict[0, :, 86:106, 86:106].mean().item()
+    bg_s = dev_strict[0, :, 56:72, 56:76].mean().item()
+    assert abs(ink_s) < 0.15, f"[1.0/254.5] Clipped ink must be ~0, got {ink_s:.4f}"
+    assert abs(blown_s) < 0.15, f"[1.0/254.5] Blown paper must be ~0, got {blown_s:.4f}"
+    assert smooth235_s < -1.0, f"[1.0/254.5] Flat 235 AI patch must stay < -1.0, got {smooth235_s:.4f}"
+    assert smooth254_s < -1.0, f"[1.0/254.5] Flat 254 LaMa patch must stay < -1.0, got {smooth254_s:.4f}"
+    assert abs(bg_s) < 0.15, f"[1.0/254.5] Paper next to clipped areas must stay ~0, got {bg_s:.4f}"
+
+    b_sg_253 = SRMHighFreqBranch(mode="bgsrm", sat_guard=True, sat_low=2.0, sat_high=253.0).eval()
+    _, dev_253 = b_sg_253.extract_srm_features(sat_img_t, sat_ocr_t)
+    smooth254_253 = dev_253[0, :, 86:106, 86:106].mean().item()
+    assert abs(dev_253[0, :, 22:34, 22:42].mean().item()) < 0.15
+    assert abs(dev_253[0, :, 22:42, 86:106].mean().item()) < 0.15
+    assert dev_253[0, :, 86:106, 22:42].mean().item() < -1.0
+    assert abs(smooth254_253) < 0.15, f"[2.0/253.0] Expected 254 patch masked out (~0), got {smooth254_253:.4f}"
+
+    # All-0 and all-255 fully clipped images must remain finite and read 0.0
+    for fill_val in (0, 255):
+        flat_u8 = np.full((64, 64, 3), fill_val, dtype=np.uint8)
+        flat_t = img_totsr(Image.fromarray(flat_u8)).unsqueeze(0)
+        flat_ocr = torch.zeros((1, 1, 64, 64), dtype=torch.long)
+        rt_f, bd_f = b_sg_strict.extract_srm_features(flat_t, flat_ocr)
+        assert torch.isfinite(rt_f).all() and torch.isfinite(bd_f).all()
+        assert bd_f.abs().max().item() == 0.0, f"Expected all-{fill_val} bg_dev==0.0, got {bd_f.abs().max().item()}"
+
     print(
         f"      PASS | res=[{res_trunc.min():.2f},{res_trunc.max():.2f}] | "
         f"bg={bg_mean:+.3f}, smooth={smooth_mean:+.3f}, noisy={noisy_mean:+.3f} | "
-        f"sigma0.6/1.2 noisy=({invariance_vals[0.6][2]:+.3f}, {invariance_vals[1.2][2]:+.3f})"
+        f"sat_guard(1/254.5): ink={ink_s:+.3f}, blown={blown_s:+.3f}, smooth254={smooth254_s:+.3f} "
+        f"(vs 2/253: {smooth254_253:+.3f})"
     )
 
 
@@ -138,18 +184,25 @@ def test_zero_init_equivalence():
     with torch.no_grad():
         base_logits = base(img, dct, qt, mask, ocr, is_train=False)[0]
 
-    expected_counts = {"vanilla": 993, "bgsrm": 1425}
-    for mode, exp_n in expected_counts.items():
-        m = ADCDNetWithBGSRM(srm_mode=mode).eval()
+    expected_configs = [
+        ("vanilla", False, 993),
+        ("bgsrm", False, 1425),
+        ("bgsrm", True, 1425),
+    ]
+    for mode, sg, exp_n in expected_configs:
+        m = ADCDNetWithBGSRM(srm_mode=mode, sat_guard=sg).eval()
         miss, unexp = m.load_pretrained_adcdnet(str(ckpt_path))
         assert len(unexp) == 0
         srm_trainable = sum(p.numel() for p in m.srm_branch.parameters() if p.requires_grad)
-        assert srm_trainable == exp_n, f"{mode}: expected {exp_n} SRM params, got {srm_trainable}"
+        assert srm_trainable == exp_n, f"{mode}(sg={sg}): expected {exp_n} SRM params, got {srm_trainable}"
         with torch.no_grad():
             srm_logits = m(img, dct, qt, mask, ocr, is_train=False)[0]
         max_diff = (base_logits - srm_logits).abs().max().item()
-        assert max_diff == 0.0, f"{mode}: expected bit-exact 0.0 zero-init diff, got {max_diff}"
-        print(f"      PASS | mode={mode:<7} | srm_params={srm_trainable} | missing_keys={len(miss)} | max_diff={max_diff:.1e}")
+        assert max_diff == 0.0, f"{mode}(sg={sg}): expected bit-exact 0.0 zero-init diff, got {max_diff}"
+        print(
+            f"      PASS | mode={mode:<7} sat_guard={str(sg):<5} | srm_params={srm_trainable} | "
+            f"missing_keys={len(miss)} | max_diff={max_diff:.1e}"
+        )
 
 
 def test_gradient_flow_amp():
@@ -164,9 +217,9 @@ def test_gradient_flow_amp():
     rec_l1 = nn.L1Loss()
     align_ce = nn.CrossEntropyLoss()
 
-    for mode in ("bgsrm", "vanilla"):
+    for mode, sg in (("bgsrm", False), ("bgsrm", True), ("vanilla", False)):
         torch.manual_seed(42)
-        model = ADCDNetWithBGSRM(srm_mode=mode)
+        model = ADCDNetWithBGSRM(srm_mode=mode, sat_guard=sg)
         model.load_pretrained_adcdnet(str(ckpt_path))
         enable_grad_checkpointing(model)
         model = model.to(device).train()
@@ -239,9 +292,38 @@ def test_gradient_flow_amp():
             assert maps["bg_dev"] is None
 
         print(
-            f"      PASS | mode={mode:<7} | step2_min_grad={min(grad_seen.values()):.3e} | "
+            f"      PASS | mode={mode:<7} sat_guard={str(sg):<5} | step2_min_grad={min(grad_seen.values()):.3e} | "
             f"|w_s|={scale_abs:.3e}, |w_b|={bias_abs:.3e}"
         )
+
+
+def test_backward_compat_ckpt():
+    legacy_ckpt = REPO_ROOT / "moc2_srm_20261206" / "exp_out" / "moc2_bgsrm_6040" / "ckpt" / "best.pth"
+    if not legacy_ckpt.is_file():
+        print("[4/4] Skipping backward-compat load (moc2_srm_20261206 checkpoint not present locally).")
+        return
+    print("[4/4] Verifying backward compatibility with existing Mốc 2b (sat_guard=False) checkpoint...")
+    cfg.docres_ckpt_path = str(REPO_ROOT / "weights" / "docres.pkl")
+    ck = torch.load(legacy_ckpt, map_location="cpu", weights_only=False)
+    m = ADCDNetWithBGSRM(
+        srm_mode=ck.get("srm_mode", "bgsrm"),
+        trunc_threshold=ck.get("srm_trunc", 3.0),
+        local_win=ck.get("srm_win", 9),
+        sat_guard=ck.get("srm_sat_guard", False),
+    ).eval()
+    m.load_state_dict(ck["model"], strict=True)
+    assert not m.sat_guard
+    with torch.no_grad():
+        logits = m(
+            torch.randn(2, 3, 128, 128),
+            torch.randint(0, 20, (2, 128, 128)),
+            torch.randint(1, 64, (2, 8, 8)),
+            torch.zeros(2, 1, 128, 128, dtype=torch.long),
+            torch.zeros(2, 1, 128, 128, dtype=torch.long),
+            is_train=False,
+        )[0]
+    assert torch.isfinite(logits).all()
+    print(f"      PASS | strict=True loaded Mốc 2b ep={ck['epoch']} (sat_guard={m.sat_guard}) | logits={tuple(logits.shape)}")
 
 
 def main():
@@ -249,6 +331,7 @@ def main():
     test_physics()
     test_zero_init_equivalence()
     test_gradient_flow_amp()
+    test_backward_compat_ckpt()
     print("ALL BG-SRM VERIFICATION CHECKS PASSED.")
 
 
