@@ -87,6 +87,26 @@ require_py() {
     fi
 }
 
+count_files() {
+    local dir="$1"
+    local pat="${2:-*}"
+    if [ -d "${dir}" ]; then
+        find "${dir}" -maxdepth 1 -type f -name "${pat}" | wc -l
+    else
+        echo 0
+    fi
+}
+
+count_files_rec() {
+    local dir="$1"
+    local pat="${2:-*}"
+    if [ -d "${dir}" ]; then
+        find "${dir}" -type f -name "${pat}" | wc -l
+    else
+        echo 0
+    fi
+}
+
 ensure_splits() {
     if [ ! -f "data_synth/splits/tsroie_test.txt" ] || [ ! -f "data_synth/splits/findit2_clean_test.txt" ]; then
         echo ">>> Generating leakage-free splits..."
@@ -111,8 +131,8 @@ step_test1() {
 
     # 2. LaMa + SD-1.5 (resume only if missing)
     local lama_cnt sd15_cnt
-    lama_cnt="$(ls data_synth/lama/test/images/*.png 2>/dev/null | wc -l)"
-    sd15_cnt="$(ls data_synth/sd15/test/images/*.png 2>/dev/null | wc -l)"
+    lama_cnt="$(count_files "data_synth/lama/test/images" "*.png")"
+    sd15_cnt="$(count_files "data_synth/sd15/test/images" "*.png")"
 
     if [ "${lama_cnt}" -lt 200 ]; then
         require_py "${SYNTH_PY}" "synth"
@@ -132,7 +152,7 @@ step_test2() {
     echo "=== [Test Set 2] Unseen AI: AnyText (250) + TextDiffuser-2 (249 paired) ==="
 
     local at_cnt
-    at_cnt="$(ls data_synth/anytext/test/images/*.png 2>/dev/null | wc -l)"
+    at_cnt="$(count_files "data_synth/anytext/test/images" "*.png")"
     if [ "${at_cnt}" -lt 250 ]; then
         require_py "${ANYTEXT_PY}" "anytext"
         local at_dir="${WORKSPACE_ROOT}/third_party/AnyText"
@@ -155,7 +175,7 @@ step_test2() {
     fi
 
     local td_cnt
-    td_cnt="$(ls data_synth/textdiffuser/test/images/*.png 2>/dev/null | wc -l)"
+    td_cnt="$(count_files "data_synth/textdiffuser/test/images" "*.png")"
     if [ "${td_cnt}" -lt 249 ]; then
         require_py "${SYNTH_PY}" "synth"
         "${SYNTH_PY}" scripts/gen_textdiffuser_findit2.py \
@@ -219,7 +239,7 @@ step_test4_pkg() {
     require_py "${DIFDL_PY}" "difdl"
     echo "=== [Test Set 4 - Package & QA] ==="
     local raw_cnt
-    raw_cnt="$(find data_synth/commercial/test/raw -maxdepth 1 -type f 2>/dev/null | wc -l)"
+    raw_cnt="$(count_files "data_synth/commercial/test/raw" "*")"
     if [ "${raw_cnt}" -eq 0 ]; then
         echo "[SKIP] data_synth/commercial/test/raw/ is empty. Run test4_api or add Web-edited images first."
         return 0
@@ -242,22 +262,22 @@ step_summary() {
     echo " DIFDL 4 Test Sets Inventory"
     echo "======================================================================"
     echo "Test Set 1 (Seen AI):"
-    echo "  tsroie/test        : $(ls data_synth/tsroie/test/images/* 2>/dev/null | wc -l) (expect 326)"
-    echo "  lama/test          : $(ls data_synth/lama/test/images/*.png 2>/dev/null | wc -l) (expect 200)"
-    echo "  sd15/test          : $(ls data_synth/sd15/test/images/*.png 2>/dev/null | wc -l) (expect 200)"
+    echo "  tsroie/test        : $(count_files "data_synth/tsroie/test/images" "*") (expect 326)"
+    echo "  lama/test          : $(count_files "data_synth/lama/test/images" "*.png") (expect 200)"
+    echo "  sd15/test          : $(count_files "data_synth/sd15/test/images" "*.png") (expect 200)"
     echo "Test Set 2 (Unseen Open-Source AI):"
-    echo "  anytext/test       : $(ls data_synth/anytext/test/images/*.png 2>/dev/null | wc -l) (expect 250)"
-    echo "  textdiffuser/test  : $(ls data_synth/textdiffuser/test/images/*.png 2>/dev/null | wc -l) (expect 249 paired)"
+    echo "  anytext/test       : $(count_files "data_synth/anytext/test/images" "*.png") (expect 250)"
+    echo "  textdiffuser/test  : $(count_files "data_synth/textdiffuser/test/images" "*.png") (expect 249 paired)"
     echo "Test Set 3 (Pristine & JPEG Stress):"
-    echo "  findit2_clean_test : $(wc -l < data_synth/splits/findit2_clean_test.txt 2>/dev/null || echo 0) (expect 183)"
-    echo "  stress .jpg total  : $(find data_synth_stress -name '*.jpg' 2>/dev/null | wc -l)"
+    echo "  findit2_clean_test : $([ -f data_synth/splits/findit2_clean_test.txt ] && wc -l < data_synth/splits/findit2_clean_test.txt || echo 0) (expect 183)"
+    echo "  stress .jpg total  : $(count_files_rec "data_synth_stress" "*.jpg")"
     echo "Test Set 4 (Commercial AI Wild Case Study):"
-    echo "  inputs prepared    : $(ls data_synth/commercial/test/inputs/*_box_guide.png 2>/dev/null | wc -l)"
-    echo "  raw AI outputs     : $(find data_synth/commercial/test/raw -maxdepth 1 -type f 2>/dev/null | wc -l)"
-    echo "  local_blend images : $(ls data_synth/commercial/test/images/*.png 2>/dev/null | wc -l)"
-    echo "  full_regen images  : $(ls data_synth/commercial/test/full_regen/*.png 2>/dev/null | wc -l)"
+    echo "  inputs prepared    : $(count_files "data_synth/commercial/test/inputs" "*_box_guide.png")"
+    echo "  raw AI outputs     : $(count_files "data_synth/commercial/test/raw" "*")"
+    echo "  local_blend images : $(count_files "data_synth/commercial/test/images" "*.png")"
+    echo "  full_regen images  : $(count_files "data_synth/commercial/test/full_regen" "*.png")"
     echo "OCR Masks (ocr_mask/):"
-    echo "  total .png masks   : $(find ocr_mask -name '*.png' 2>/dev/null | wc -l)"
+    echo "  total .png masks   : $(count_files_rec "ocr_mask" "*.png")"
     echo "======================================================================"
 }
 
