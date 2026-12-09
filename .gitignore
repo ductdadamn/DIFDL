@@ -15,6 +15,7 @@ difdl_data_ocr_*/
 difdl-synth-*/
 moc1_finetune_6040_*/
 moc2_srm_*/
+result_moc2_*/
 ocr_mask/
 findit2_test_qf*/
 exp_out/
