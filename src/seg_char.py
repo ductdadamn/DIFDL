@@ -80,7 +80,15 @@ def collect_project_jobs(
     if tsroie_imgs:
         jobs.append(("T-SROIE_test", tsroie_imgs, ocr_root / "T-SROIE_test"))
 
-    # 2. Pristine findit2/test (183 clean receipts from split list if available, else test/)
+    # 2. Pristine findit2/{val,test} clean receipts from split list if available
+    split_clean_val = repo_root / "data_synth" / "splits" / "findit2_clean_val.txt"
+    findit2_val_dir = repo_root / "findit2" / "val"
+    if include_pristine and split_clean_val.is_file() and findit2_val_dir.is_dir():
+        val_names = [ln.strip() for ln in split_clean_val.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        val_paths = [findit2_val_dir / Path(n).name for n in val_names if (findit2_val_dir / Path(n).name).is_file()]
+        if val_paths:
+            jobs.append(("findit2_clean_val", val_paths, ocr_root / "findit2" / "val"))
+
     split_clean_test = repo_root / "data_synth" / "splits" / "findit2_clean_test.txt"
     findit2_test_dir = repo_root / "findit2" / "test"
     if split_clean_test.is_file() and findit2_test_dir.is_dir():
@@ -107,7 +115,7 @@ def collect_project_jobs(
                 full_imgs = list_images(full_dir)
                 if full_imgs:
                     jobs.append((f"{gen}/{split}/full_regen", full_imgs, ocr_root / gen / split / "full_regen"))
-            if include_pristine and split == "test":
+            if include_pristine and split in ("val", "test"):
                 pr_dir = gen_dir / split / "pristine"
                 pr_imgs = list_images(pr_dir)
                 if pr_imgs:
@@ -130,6 +138,48 @@ def collect_project_jobs(
     return jobs
 
 
+def collect_commercial_v2_pairs(
+    commercial_root: Path,
+    ocr_root: Path,
+    include_pristine: bool = True,
+) -> list[tuple[Path, Path]]:
+    """Build explicit (image_path, save_path) pairs for Mỹ's commercial-test-v2 bundle."""
+    import json
+
+    root = commercial_root.resolve()
+    if (root / "manifest_commercial.jsonl").is_file():
+        data_synth = root
+    elif (root / "data_synth" / "manifest_commercial.jsonl").is_file():
+        data_synth = root / "data_synth"
+    else:
+        raise FileNotFoundError(
+            f"manifest_commercial.jsonl not found under {root} or {root / 'data_synth'}"
+        )
+
+    out_dir = ocr_root.resolve() / "commercial"
+    pairs: list[tuple[Path, Path]] = []
+    manifest_jsonl = data_synth / "manifest_commercial.jsonl"
+    for line in manifest_jsonl.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        cid = str(item["case_id"]).strip()
+        scen = str(item["scenario"]).strip()
+        tool = str(item["tool"]).strip()
+        lbl = int(item["label"])
+        case_dir = data_synth / "commercial" / scen / tool / "test"
+
+        img_p = case_dir / "images" / f"{cid}.png"
+        if img_p.is_file():
+            pairs.append((img_p, out_dir / f"{cid}.png"))
+
+        if include_pristine and lbl == 1:
+            pri_p = case_dir / "pristine" / f"{cid}.png"
+            if pri_p.is_file():
+                pairs.append((pri_p, out_dir / f"ctrl_{cid}.png"))
+    return pairs
+
+
 def main():
     ap = argparse.ArgumentParser(description="Extract lossless .png OCR masks with PaddleOCR PP-OCRv5_server_det")
     ap.add_argument("--gpu", default="0", help="CUDA_VISIBLE_DEVICES (default: 0)")
@@ -142,27 +192,44 @@ def main():
     ap.add_argument("--no-stress", action="store_true", help="Skip data_synth_stress/ in --all-project")
     ap.add_argument("--input-dir", type=Path, default=None, help="Single input image folder")
     ap.add_argument("--output-dir", type=Path, default=None, help="Output folder for --input-dir")
+    ap.add_argument(
+        "--commercial-v2-root",
+        type=Path,
+        default=None,
+        help="Extract OCR masks for Mỹ's commercial-test-v2 bundle (to <ocr-root>/commercial/)",
+    )
     ap.add_argument("--overwrite", action="store_true", help="Re-generate even if target .png already exists")
     ap.add_argument("--limit", type=int, default=0, help="Process at most N pending images per job (0 = all)")
     args = ap.parse_args()
 
     os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
 
-    jobs: list[tuple[str, list[Path], Path]] = []
+    pair_jobs: list[tuple[str, list[tuple[Path, Path]], Path]] = []
     if args.all_project:
-        jobs = collect_project_jobs(
+        for name, img_paths, out_dir in collect_project_jobs(
             ROOT,
             args.ocr_root.resolve(),
             include_pristine=not args.no_pristine,
             include_stress=not args.no_stress,
+        ):
+            pair_jobs.append((name, [(p, out_dir / f"{p.stem}.png") for p in img_paths], out_dir))
+    elif args.commercial_v2_root is not None:
+        ocr_root_res = args.ocr_root.resolve()
+        pairs = collect_commercial_v2_pairs(
+            args.commercial_v2_root,
+            ocr_root_res,
+            include_pristine=not args.no_pristine,
         )
+        if pairs:
+            pair_jobs.append(("commercial_v2", pairs, ocr_root_res / "commercial"))
     elif args.input_dir is not None:
         out_dir = args.output_dir or (args.input_dir.parent / "ocr")
-        jobs = [(str(args.input_dir), list_images(args.input_dir), out_dir)]
+        img_paths = list_images(args.input_dir)
+        pair_jobs = [(str(args.input_dir), [(p, out_dir / f"{p.stem}.png") for p in img_paths], out_dir)]
     else:
-        ap.error("Specify either --all-project or --input-dir <dir> [--output-dir <dir>]")
+        ap.error("Specify --all-project, --commercial-v2-root <dir>, or --input-dir <dir>")
 
-    if not jobs:
+    if not pair_jobs:
         print("[seg_char] No images found to process.")
         return
 
@@ -171,19 +238,18 @@ def main():
     total_done = 0
     total_skipped = 0
     total_failed = 0
-    for name, img_paths, out_dir in jobs:
+    for name, pairs, out_dir in pair_jobs:
         pending = []
-        for p in img_paths:
-            save_path = out_dir / f"{p.stem}.png"
+        for src_path, save_path in pairs:
             if not args.overwrite and save_path.is_file():
                 total_skipped += 1
                 continue
-            pending.append((p, save_path))
+            pending.append((src_path, save_path))
 
         if args.limit > 0:
             pending = pending[: args.limit]
 
-        print(f"[seg_char] {name}: total={len(img_paths)}, pending={len(pending)}, out={out_dir}")
+        print(f"[seg_char] {name}: total={len(pairs)}, pending={len(pending)}, out={out_dir}")
         for img_path, save_path in tqdm(pending, desc=name):
             ok = detector.get_mask(img_path=img_path, save_path=save_path)
             if ok:

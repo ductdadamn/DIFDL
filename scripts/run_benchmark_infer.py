@@ -415,6 +415,14 @@ def run_inference(args) -> dict:
     if args.dataset:
         dss = set(args.dataset)
         records = [r for r in records if r["dataset"] in dss]
+    if args.id_list is not None:
+        raw_lines = args.id_list.read_text(encoding="utf-8").splitlines()
+        allowed_ids = {
+            ln.split("#", 1)[0].strip()
+            for ln in raw_lines
+            if ln.split("#", 1)[0].strip()
+        }
+        records = [r for r in records if r["id"] in allowed_ids]
     if args.limit > 0:
         records = records[: args.limit]
     if not records:
@@ -424,7 +432,12 @@ def run_inference(args) -> dict:
     if args.export_forensic_maps is not None:
         args.export_forensic_maps.mkdir(parents=True, exist_ok=True)
 
-    qt_dict = build_qt_dict(args.qt_path)
+    qt_path = args.qt_path
+    if qt_path is not None and not qt_path.is_file():
+        fallback_qt = _repo_root() / "doctamper_root" / "DocTamperV1" / "exp_data" / "qt_table.pk"
+        if fallback_qt.is_file():
+            qt_path = fallback_qt
+    qt_dict = build_qt_dict(qt_path)
     img_norm = T.Compose([T.ToTensor(), T.Normalize(mean=(0.485, 0.455, 0.406), std=(0.229, 0.224, 0.225))])
 
     if args.model_type in ("adcdnet", "bgsrm"):
@@ -442,7 +455,17 @@ def run_inference(args) -> dict:
 
     for idx, rec in enumerate(records, start=1):
         out_npy = args.out_dir / f"{rec['id']}.npy"
-        if args.resume and out_npy.is_file():
+        forensic_path = (
+            args.export_forensic_maps / f"{rec['id']}.npz"
+            if args.export_forensic_maps is not None
+            else None
+        )
+        need_forensic = (
+            forensic_path is not None
+            and (args.forensic_max <= 0 or forensic_exported < args.forensic_max)
+            and not forensic_path.is_file()
+        )
+        if args.resume and out_npy.is_file() and not need_forensic:
             skipped_existing += 1
             continue
 
@@ -540,6 +563,7 @@ def run_inference(args) -> dict:
         "split": args.split,
         "conditions": args.condition or "ALL",
         "datasets": args.dataset or "ALL",
+        "id_list": str(args.id_list.resolve()) if args.id_list is not None else None,
         "max_size": args.max_size,
         "dct_mode_requested": args.dct_mode,
         "dct_sources_actual": dct_sources,
@@ -570,6 +594,7 @@ def parse_args():
     ap.add_argument("--split", choices=("val", "test"), default="test")
     ap.add_argument("--condition", nargs="*", default=None)
     ap.add_argument("--dataset", nargs="*", default=None)
+    ap.add_argument("--id-list", type=Path, default=None, help="Optional file of sample IDs (one per line)")
     ap.add_argument("--max-size", type=int, default=512)
     ap.add_argument("--dct-mode", choices=("native_jpeg", "reencode_qf100"), default="native_jpeg")
     ap.add_argument("--ocr-mode", choices=("auto", "manifest", "fallback_morph", "zeros"), default="auto")

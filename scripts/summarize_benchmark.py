@@ -53,6 +53,8 @@ def build_comparison_rows(summary_rows: list[dict], model_order: list[str] | Non
         td2_rep = get(m, "original", "dataset_op", "textdiffuser:replacement")
         td2_ins = get(m, "original", "dataset_op", "textdiffuser:insertion")
         comm = get(m, "original", "dataset", "commercial")
+        comm_local = get(m, "original", "pool", "commercial_local")
+        comm_full = get(m, "original", "pool", "commercial_fullpage")
         comm_auc = get(m, "original", "pool", "commercial_vs_full_receipt")
         fpr183 = get(m, "original", "control_population", "full_receipt")
 
@@ -84,8 +86,10 @@ def build_comparison_rows(summary_rows: list[dict], model_order: list[str] | Non
                 "textdiffuser_iou": _fmt(td2.get("pixel_iou")),
                 "textdiffuser_rep_f1": _fmt(td2_rep.get("pixel_f1")),
                 "textdiffuser_ins_f1": _fmt(td2_ins.get("pixel_f1")),
-                "commercial_auc": _fmt(comm_auc.get("image_auc") or comm.get("image_auc")),
-                "commercial_f1": _fmt(comm.get("pixel_f1")),
+                "commercial_auc": _fmt(
+                    comm_auc.get("image_auc") or comm_full.get("image_auc") or comm.get("image_auc")
+                ),
+                "commercial_f1": _fmt(comm_local.get("pixel_f1") or comm.get("pixel_f1")),
                 "clean_183_fpr": _fmt(fpr183.get("image_fpr")),
                 "clean_183_n": fpr183.get("n_pristine") or "0",
                 "qf70_seen_1pass_f1": _fmt(qf70_seen.get("pixel_f1")),
@@ -126,6 +130,87 @@ def render_markdown(rows: list[dict]) -> str:
             f"{r['clean_183_fpr']} (n={r['clean_183_n']})",
             f"{r['qf70_seen_1pass_f1']} / {r['qf70_unseen_f1']} / {r['qf70_tsroie_2pass_f1']}",
             f"{r['qf50_seen_1pass_f1']} / {r['qf50_unseen_f1']} / {r['qf50_tsroie_2pass_f1']}",
+        ]
+        lines.append("| " + " | ".join(vals) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def build_commercial_rows(summary_rows: list[dict], model_order: list[str] | None = None) -> list[dict]:
+    """Build separated Test Set 4 (Commercial AI) summary rows: local vs fullpage vs passthrough."""
+    by_key = {
+        (r["model"], r["condition"], r["group"], r["value"]): r
+        for r in summary_rows
+    }
+    models = list(dict.fromkeys(r["model"] for r in summary_rows))
+    if model_order:
+        ordered = [m for m in model_order if m in models]
+        ordered.extend(m for m in models if m not in ordered)
+        models = ordered
+
+    def get(m, grp, val):
+        return by_key.get((m, "original", grp, val), {})
+
+    out = []
+    for m in models:
+        loc = get(m, "pool", "commercial_local")
+        full = get(m, "pool", "commercial_fullpage")
+        pt = get(m, "pool", "commercial_passthrough")
+
+        loc_gpt = get(m, "op", "local_chatgpt")
+        loc_gem = get(m, "op", "local_gemini")
+        loc_cnv = get(m, "op", "local_canva")
+        full_gpt = get(m, "op", "fullpage_chatgpt")
+        full_gem = get(m, "op", "fullpage_gemini")
+        full_cnv = get(m, "op", "fullpage_canva")
+
+        out.append(
+            {
+                "model": m,
+                "local_n": loc.get("n_forged") or "0",
+                "local_f1": _fmt(loc.get("pixel_f1")),
+                "local_iou": _fmt(loc.get("pixel_iou")),
+                "local_auc": _fmt(loc.get("image_auc")),
+                "local_paired_fpr": _fmt(loc.get("image_fpr")),
+                "fullpage_n": full.get("n_forged") or "0",
+                "fullpage_auc": _fmt(full.get("image_auc")),
+                "fullpage_tpr": _fmt(full.get("image_tpr")),
+                "fullpage_paired_fpr": _fmt(full.get("image_fpr")),
+                "passthrough_n": pt.get("n_pristine") or "0",
+                "passthrough_fpr": _fmt(pt.get("image_fpr")),
+                "local_chatgpt_f1": _fmt(loc_gpt.get("pixel_f1")),
+                "local_gemini_f1": _fmt(loc_gem.get("pixel_f1")),
+                "local_canva_f1": _fmt(loc_cnv.get("pixel_f1")),
+                "fullpage_chatgpt_auc": _fmt(full_gpt.get("image_auc")),
+                "fullpage_gemini_auc": _fmt(full_gem.get("image_auc")),
+                "fullpage_canva_auc": _fmt(full_cnv.get("image_auc")),
+            }
+        )
+    return out
+
+
+def render_commercial_markdown(rows: list[dict]) -> str:
+    headers = [
+        "Model",
+        "Local (F1 / IoU)",
+        "Local (AUC / Paired FPR↓)",
+        "Fullpage (AUC / TPR↑ / Paired FPR↓)",
+        "Pass-through (FPR↓)",
+        "Local GPT / Gemini / Canva (F1)",
+        "Fullpage GPT / Gemini / Canva (AUC)",
+    ]
+    lines = [
+        "| " + " | ".join(headers) + " |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for r in rows:
+        vals = [
+            r["model"],
+            f"{r['local_f1']} / {r['local_iou']} (n={r['local_n']})",
+            f"{r['local_auc']} / {r['local_paired_fpr']}",
+            f"{r['fullpage_auc']} / {r['fullpage_tpr']} / {r['fullpage_paired_fpr']} (n={r['fullpage_n']})",
+            f"{r['passthrough_fpr']} (n={r['passthrough_n']})",
+            f"{r['local_chatgpt_f1']} / {r['local_gemini_f1']} / {r['local_canva_f1']}",
+            f"{r['fullpage_chatgpt_auc']} / {r['fullpage_gemini_auc']} / {r['fullpage_canva_auc']}",
         ]
         lines.append("| " + " | ".join(vals) + " |")
     return "\n".join(lines) + "\n"
@@ -211,6 +296,20 @@ def summarize_dirs(eval_dirs: list[Path], out_dir: Path, model_order: list[str] 
     comp_md = out_dir / "comparison_table.md"
     comp_md.write_text(render_markdown(comp_rows), encoding="utf-8")
 
+    has_comm = any(
+        r.get("group") == "pool"
+        and r.get("value") in ("commercial_local", "commercial_fullpage", "commercial_passthrough")
+        for r in summary_rows
+    )
+    if has_comm:
+        comm_rows = build_commercial_rows(summary_rows, model_order=model_order)
+        comm_csv = out_dir / "commercial_table.csv"
+        with comm_csv.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(comm_rows[0]))
+            writer.writeheader()
+            writer.writerows(comm_rows)
+        (out_dir / "commercial_table.md").write_text(render_commercial_markdown(comm_rows), encoding="utf-8")
+
     err_rows = extract_error_cases(per_image_rows, top_k=top_k) if per_image_rows else []
     err_csv = out_dir / "error_cases.csv"
     if err_rows:
@@ -235,6 +334,8 @@ def main():
     args = parse_args()
     comp_csv, comp_md, err_csv = summarize_dirs(args.eval_dir, args.out, args.model_order, args.top_k)
     print(f"[OK] Comparison table -> {comp_csv}, {comp_md}")
+    if (args.out / "commercial_table.md").is_file():
+        print(f"[OK] Commercial table -> {args.out / 'commercial_table.csv'}, {args.out / 'commercial_table.md'}")
     if err_csv.is_file():
         print(f"[OK] Error cases      -> {err_csv}")
 

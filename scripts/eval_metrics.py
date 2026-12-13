@@ -262,9 +262,43 @@ def _select_controls_for_group(group, value, selected, forged, pristine, allow_u
     return []
 
 
-def summarize(rows, image_threshold, allow_unbound_controls=False):
+def load_model_thresholds(path: Path, criterion: str = "youden_j") -> dict[str, float]:
+    """Load per-model image thresholds from flat {model: thr} or calibrate_val_thresholds JSON."""
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"Expected JSON object in {path}")
+    raw_models = payload.get("models", payload)
+    if not isinstance(raw_models, dict):
+        raise ValueError(f"Invalid thresholds payload in {path}")
+
+    out: dict[str, float] = {}
+    for model, val in raw_models.items():
+        if isinstance(val, (int, float)):
+            thr = float(val)
+        elif isinstance(val, dict):
+            if "threshold" in val and isinstance(val["threshold"], (int, float)):
+                thr = float(val["threshold"])
+            elif criterion in val:
+                entry = val[criterion]
+                thr = float(entry["threshold"] if isinstance(entry, dict) else entry)
+            else:
+                raise ValueError(f"Criterion '{criterion}' missing for model '{model}' in {path}")
+        else:
+            raise ValueError(f"Invalid threshold entry for model '{model}' in {path}")
+        if not 0.0 <= thr <= 1.0:
+            raise ValueError(f"Threshold for '{model}' out of [0,1]: {thr}")
+        out[str(model)] = thr
+    return out
+
+
+def summarize(rows, image_threshold, allow_unbound_controls=False, model_thresholds=None):
     output = []
     for model in sorted({r["model"] for r in rows}):
+        thr = (
+            float(model_thresholds[model])
+            if model_thresholds and model in model_thresholds
+            else float(image_threshold)
+        )
         for condition in sorted({r["condition"] for r in rows if r["model"] == model}):
             batch = [r for r in rows if r["model"] == model and r["condition"] == condition]
             pristine = [r for r in batch if not r["label"]]
@@ -326,6 +360,20 @@ def summarize(rows, image_threshold, allow_unbound_controls=False):
             if comm_forged and full_clean:
                 groups.append(("pool", "commercial_vs_full_receipt", comm_forged + full_clean))
 
+            # Separate Test Set 4 local vs fullpage vs passthrough (never mixed into FPR-183)
+            if comm_forged:
+                comm_local = [r for r in comm_forged if r["localization"] == 1]
+                if comm_local:
+                    groups.append(("pool", "commercial_local", comm_local))
+                comm_full = [r for r in comm_forged if r["localization"] == 0]
+                if comm_full:
+                    groups.append(("pool", "commercial_fullpage", comm_full))
+            comm_pass = [
+                r for r in pristine if r["dataset"] == "commercial" and r["op"] == "fullpage_passthrough"
+            ]
+            if comm_pass:
+                groups.append(("pool", "commercial_passthrough", comm_pass))
+
             for group, value, selected in groups:
                 forged = [r for r in selected if r["label"]]
                 localized = [r for r in forged if r["pixel_f1"] is not None]
@@ -356,8 +404,13 @@ def summarize(rows, image_threshold, allow_unbound_controls=False):
                         pixel_f1=float(np.mean([r["pixel_f1"] for r in localized])) if localized else None,
                         pixel_iou=float(np.mean([r["pixel_iou"] for r in localized])) if localized else None,
                         image_auc=auc,
+                        image_tpr=(
+                            float(np.mean([r["image_score"] >= thr for r in forged]))
+                            if forged
+                            else None
+                        ),
                         image_fpr=(
-                            float(np.mean([r["image_score"] >= image_threshold for r in controls]))
+                            float(np.mean([r["image_score"] >= thr for r in controls]))
                             if controls
                             else None
                         ),
@@ -376,6 +429,18 @@ def main():
     parser.add_argument("--top-percent", type=float, default=1.0)
     parser.add_argument("--pixel-threshold", type=float, default=0.5)
     parser.add_argument("--image-threshold", type=float, default=0.5)
+    parser.add_argument(
+        "--image-thresholds-json",
+        type=Path,
+        default=None,
+        help="Optional per-model JSON thresholds (flat dict or calibrate_val_thresholds.py output)",
+    )
+    parser.add_argument(
+        "--threshold-criterion",
+        type=str,
+        default="youden_j",
+        help="Criterion key when --image-thresholds-json is structured calibration output",
+    )
     parser.add_argument(
         "--allow-unbound-controls",
         action="store_true",
@@ -406,10 +471,18 @@ def main():
                     records, directory, name, args.pixel_threshold, args.aggregation, args.top_percent
                 )
             )
-        summaries = summarize(
-            rows, args.image_threshold, allow_unbound_controls=args.allow_unbound_controls
+        model_thresholds = (
+            load_model_thresholds(args.image_thresholds_json, args.threshold_criterion)
+            if args.image_thresholds_json is not None
+            else None
         )
-    except (OSError, ValueError, KeyError, csv.Error) as error:
+        summaries = summarize(
+            rows,
+            args.image_threshold,
+            allow_unbound_controls=args.allow_unbound_controls,
+            model_thresholds=model_thresholds,
+        )
+    except (OSError, ValueError, KeyError, csv.Error, json.JSONDecodeError) as error:
         parser.error(str(error))
 
     args.out.mkdir(parents=True)
@@ -430,6 +503,8 @@ def main():
         top_percent=args.top_percent,
         pixel_threshold=args.pixel_threshold,
         image_threshold=args.image_threshold,
+        model_image_thresholds=model_thresholds,
+        threshold_criterion=args.threshold_criterion if args.image_thresholds_json is not None else None,
         allow_unbound_controls=bool(args.allow_unbound_controls),
         threshold_selection="explicit; select on validation, not test",
         clean_control_identity="source_id + control_id within condition",
