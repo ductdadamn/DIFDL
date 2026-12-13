@@ -196,7 +196,7 @@ build_test123_manifest() {
     local out_csv="${OUT_ROOT}/manifests/test123_canonical.csv"
     mkdir -p "$(dirname "${out_csv}")"
     if [ ! -f "${out_csv}" ]; then
-        echo "[MANIFEST] Building canonical Test Set 1-2-3 manifest (6,555 rows, no beta commercial)..."
+        echo "[MANIFEST] Building canonical Test Set 1-2-3 manifest (6,555 rows, no beta commercial)..." >&2
         "${PYTHON_BIN}" "${REPO_ROOT}/scripts/build_benchmark_manifest.py" \
             --release-root "${DATA_SYNTH_ROOT}" \
             --data-synth-root "${DATA_SYNTH_ROOT}" \
@@ -205,7 +205,7 @@ build_test123_manifest() {
             --ocr-root "${OCR_ROOT}" \
             --splits test \
             --verify-pair-bytes \
-            --out "${out_csv}"
+            --out "${out_csv}" >&2
     fi
     echo "${out_csv}"
 }
