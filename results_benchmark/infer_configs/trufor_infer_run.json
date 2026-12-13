@@ -1,0 +1,27 @@
+{
+  "model_type": "trufor",
+  "model_meta": {
+    "external_repo": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\third_party\\TruFor"
+  },
+  "ckpt": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\weights\\trufor.pth.tar",
+  "ckpt_sha256": "ac1d90e329a72e0d66e8665e123a19e94bfae3209c3ef8a4f9ca3b91578c7844",
+  "manifest": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\manifests\\difdl_all4test_ocr_20261209_betatest.csv",
+  "manifest_sha256": "3c2f592b0d1098a018af6672ba7d5f72a720d118fc690440104af79ac1b78c95",
+  "code_revision": "bfd56625f09ac46929f10e9a1337c7b47212ef6c",
+  "split": "test",
+  "conditions": "ALL",
+  "datasets": "ALL",
+  "max_size": 512,
+  "dct_mode_requested": "native_jpeg",
+  "dct_sources_actual": {},
+  "ocr_mode_requested": "auto",
+  "ocr_sources_actual": {},
+  "device": "cuda",
+  "amp_fp16": true,
+  "n_records": 6585,
+  "skipped_existing": 6585,
+  "forensic_maps_exported": 0,
+  "elapsed_sec": 1.49,
+  "python_version": "3.12.14",
+  "torch_version": "2.3.0+cu121"
+}

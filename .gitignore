@@ -12,10 +12,14 @@ checkpoints/
 data_synth/
 data_synth_stress/
 difdl_data_ocr_*/
+difdl_all4test_ocr_*/
 difdl-synth-*/
+commercial-test-*/
 moc1_finetune_6040_*/
 moc2_srm_*/
 result_moc2_*/
+benchmark and maps*/
+zam_benchmark_*/
 ocr_mask/
 findit2_test_qf*/
 exp_out/

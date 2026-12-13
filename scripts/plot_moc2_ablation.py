@@ -1,6 +1,7 @@
-"""Generate 300 DPI 4-panel ablation comparison chart for Milestone 2.
+"""Generate 300 DPI 4-panel 5-way ablation comparison chart for Milestone 2.
 
-Compares Milestone 1 (Baseline) vs. Milestone 2a (Vanilla SRM) vs. Milestone 2b (BG-SRM)
+Compares Milestone 1 (Baseline) vs. Milestone 2a (Vanilla SRM), 2b (BG-SRM v1),
+2c (BG-SRM + SatGuard 1.0/254.5), and 2d (BG-SRM + SatGuard 2.0/253.0)
 using pure Pillow + NumPy with 2x supersampling (no matplotlib dependency).
 Writes results_moc2/moc2_ablation_report.png by default.
 """
@@ -19,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MOC1 = ROOT / "results_moc1" / "metrics_epoch.csv"
 DEFAULT_VANILLA = ROOT / "results_moc2" / "vanilla" / "metrics_epoch.csv"
 DEFAULT_BGSRM = ROOT / "results_moc2" / "bgsrm" / "metrics_epoch.csv"
+DEFAULT_SATGUARD = ROOT / "results_moc2" / "satguard" / "metrics_epoch.csv"
+DEFAULT_SAT253 = ROOT / "results_moc2" / "sat253" / "metrics_epoch.csv"
 DEFAULT_OUT = ROOT / "results_moc2" / "moc2_ablation_report.png"
 
 FONT_REG_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
@@ -144,7 +147,6 @@ def draw_axes(
     x_tick_labels=None,
     y_label_color=(30, 30, 30),
     left_label_offset=125,
-    right_axis=None,
 ):
     x0, y0, x1, y1 = box
     draw.rectangle([x0, y0, x1, y1], fill=(252, 253, 255), outline=(140, 145, 155), width=3)
@@ -162,16 +164,6 @@ def draw_axes(
         draw.line([(x0 - 10, py), (x0, py)], fill=(90, 95, 105), width=3)
         draw_text_right(draw, x0 - 18, py, y_fmt(yv), fonts["tick"], fill=y_label_color)
 
-    if right_axis is not None:
-        ry_lim, ry_ticks, ry_fmt, ry_label, ry_color, r_label_offset = right_axis
-        for yv in ry_ticks:
-            py = y1 - (yv - ry_lim[0]) / (ry_lim[1] - ry_lim[0]) * (y1 - y0)
-            draw.line([(x1, py), (x1 + 10, py)], fill=ry_color, width=3)
-            draw_text_left(draw, x1 + 18, py, ry_fmt(yv), fonts["tick"], fill=ry_color)
-        draw_rotated_text(
-            canvas, x1 + r_label_offset, (y0 + y1) / 2, ry_label, fonts["axis"], fill=ry_color, angle=270
-        )
-
     draw.rectangle([x0, y0, x1, y1], outline=(70, 75, 85), width=3)
     draw_text_centered(draw, (x0 + x1) / 2, y0 - 38, title, fonts["panel_title"], fill=(20, 25, 35))
     draw_text_centered(draw, (x0 + x1) / 2, y1 + 78, x_label, fonts["axis"], fill=(40, 45, 55))
@@ -181,15 +173,15 @@ def draw_axes(
 
 
 def draw_legend(draw, anchor, items, fonts, loc="br", is_bar=False):
-    line_h = 42
-    pad_x, pad_y = 20, 14
+    line_h = 38
+    pad_x, pad_y = 18, 12
     max_tw = 0
     for lbl, *_ in items:
         bb = draw.textbbox((0, 0), lbl, font=fonts["legend"])
         max_tw = max(max_tw, bb[2] - bb[0])
-    swatch_w = 42 if is_bar else 54
-    box_w = pad_x * 2 + swatch_w + 18 + max_tw
-    box_h = pad_y * 2 + len(items) * line_h - 8
+    swatch_w = 38 if is_bar else 52
+    box_w = pad_x * 2 + swatch_w + 16 + max_tw
+    box_h = pad_y * 2 + len(items) * line_h - 6
 
     ax, ay = anchor
     if loc == "br":
@@ -210,15 +202,15 @@ def draw_legend(draw, anchor, items, fonts, loc="br", is_bar=False):
         width=2,
     )
     for idx, (lbl, color, style, shape, lw) in enumerate(items):
-        cy = ly0 + pad_y + idx * line_h + 14
+        cy = ly0 + pad_y + idx * line_h + 13
         sx0, sx1 = lx0 + pad_x, lx0 + pad_x + swatch_w
         if is_bar:
-            draw.rectangle([sx0, cy - 11, sx1, cy + 11], fill=color, outline=(60, 65, 75), width=2)
+            draw.rectangle([sx0, cy - 10, sx1, cy + 10], fill=color, outline=(60, 65, 75), width=2)
         else:
             draw_polyline(draw, [(sx0, cy), (sx1, cy)], fill=color, width=lw, style=style)
             if shape:
-                draw_marker(draw, (sx0 + sx1) / 2, cy, shape, color, r=7)
-        draw_text_left(draw, sx1 + 16, cy, lbl, fonts["legend"], fill=(30, 35, 45))
+                draw_marker(draw, (sx0 + sx1) / 2, cy, shape, color, r=6)
+        draw_text_left(draw, sx1 + 14, cy, lbl, fonts["legend"], fill=(30, 35, 45))
 
 
 def draw_callout(draw, xy, box_xy, text, font, border_col, text_col, bg_col=(255, 252, 240)):
@@ -226,7 +218,7 @@ def draw_callout(draw, xy, box_xy, text, font, border_col, text_col, bg_col=(255
     bx, by = box_xy
     bb = draw.textbbox((0, 0), text, font=font)
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    px, py = 18, 12
+    px, py = 16, 11
     rx0, ry0 = bx, by
     rx1, ry1 = bx + tw + 2 * px, by + th + 2 * py
     cx = min(max(tx, rx0 + 20), rx1 - 20)
@@ -236,24 +228,33 @@ def draw_callout(draw, xy, box_xy, text, font, border_col, text_col, bg_col=(255
     draw_text_left(draw, rx0 + px, (ry0 + ry1) / 2, text, font, fill=text_col)
 
 
-def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: Path):
+def plot_ablation(
+    moc1_csv: Path,
+    vanilla_csv: Path,
+    bgsrm_csv: Path,
+    satguard_csv: Path,
+    sat253_csv: Path,
+    out_path: Path,
+):
     m1 = load_metrics(moc1_csv)
     mv = load_metrics(vanilla_csv)
     mb = load_metrics(bgsrm_csv)
+    msg = load_metrics(satguard_csv)
+    ms2 = load_metrics(sat253_csv)
 
     ep = mb["epoch"]
     tr_mask = ep >= 1
     ep_tr = ep[tr_mask]
 
     fonts = {
-        "banner": ImageFont.truetype(FONT_BOLD_PATH, 43),
-        "subbanner": ImageFont.truetype(FONT_REG_PATH, 28),
-        "panel_title": ImageFont.truetype(FONT_BOLD_PATH, 32),
-        "axis": ImageFont.truetype(FONT_BOLD_PATH, 26),
-        "tick": ImageFont.truetype(FONT_REG_PATH, 23),
-        "legend": ImageFont.truetype(FONT_REG_PATH, 22),
-        "annot": ImageFont.truetype(FONT_BOLD_PATH, 21),
-        "bar_val": ImageFont.truetype(FONT_BOLD_PATH, 20),
+        "banner": ImageFont.truetype(FONT_BOLD_PATH, 42),
+        "subbanner": ImageFont.truetype(FONT_REG_PATH, 27),
+        "panel_title": ImageFont.truetype(FONT_BOLD_PATH, 31),
+        "axis": ImageFont.truetype(FONT_BOLD_PATH, 25),
+        "tick": ImageFont.truetype(FONT_REG_PATH, 22),
+        "legend": ImageFont.truetype(FONT_REG_PATH, 20),
+        "annot": ImageFont.truetype(FONT_BOLD_PATH, 20),
+        "bar_val": ImageFont.truetype(FONT_BOLD_PATH, 17),
     }
 
     canvas = Image.new("RGB", (W, H), (255, 255, 255))
@@ -263,7 +264,7 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
         draw,
         W / 2,
         52,
-        "Milestone 2 Ablation: Baseline (Moc 1) vs. Vanilla SRM vs. BG-SRM (Ours)",
+        "Milestone 2 Ablation: Moc 1 vs. Vanilla SRM vs. BG-SRM & Saturation Guard",
         fonts["banner"],
         fill=(15, 23, 42),
     )
@@ -276,8 +277,8 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
         fill=(71, 85, 105),
     )
 
-    left_x0, left_x1 = 195, 1595
-    right_x0, right_x1 = 1975, 3375
+    left_x0, left_x1 = 195, 1615
+    right_x0, right_x1 = 1995, 3415
     top_y0, top_y1 = 220, 1140
     bot_y0, bot_y1 = 1360, 2280
 
@@ -285,16 +286,19 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
     c_orange = (230, 115, 0)
     c_red = (214, 39, 40)
     c_teal = (0, 145, 140)
+    c_purple = (128, 70, 175)
     c_gray = (100, 110, 125)
 
     b1 = int(np.argmax(m1["val_f1_receipt_mean"]))
     bv = int(np.argmax(mv["val_f1_receipt_mean"]))
     bb = int(np.argmax(mb["val_f1_receipt_mean"]))
+    bsg = int(np.argmax(msg["val_f1_receipt_mean"]))
+    bs2 = int(np.argmax(ms2["val_f1_receipt_mean"]))
 
     # -------------------- Panel (a): Receipt Mean Val Pixel-F1 (Zoomed Ep 1-25) --------------------
     box_a = (left_x0, top_y0, left_x1, top_y1)
     x_lim_a = (0.5, 25.5)
-    y_lim_a = (0.78, 0.945)
+    y_lim_a = (0.76, 0.948)
     draw_axes(
         canvas,
         draw,
@@ -305,28 +309,29 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
         x_lim_a,
         y_lim_a,
         [1, 5, 10, 15, 20, 25],
-        [0.80, 0.84, 0.88, 0.92],
+        [0.78, 0.82, 0.86, 0.90, 0.94],
         lambda v: f"{v:.2f}",
         fonts,
     )
     series_a = [
-        (f"Moc 1 Baseline (best {m1['val_f1_receipt_mean'][b1]:.4f} @ Ep {int(ep[b1])})", m1["val_f1_receipt_mean"][tr_mask], c_blue, "dashed", "s", 4),
-        (f"Moc 2a Vanilla SRM (best {mv['val_f1_receipt_mean'][bv]:.4f} @ Ep {int(ep[bv])})", mv["val_f1_receipt_mean"][tr_mask], c_orange, "dashed", "^", 4),
-        (f"Moc 2b BG-SRM Ours (best {mb['val_f1_receipt_mean'][bb]:.4f} @ Ep {int(ep[bb])})", mb["val_f1_receipt_mean"][tr_mask], c_red, "solid", "o", 7),
+        (f"Moc 1 Baseline ({m1['val_f1_receipt_mean'][b1]:.4f} @ Ep {int(ep[b1])})", m1["val_f1_receipt_mean"][tr_mask], c_blue, "dashed", "s", 4),
+        (f"Moc 2a Vanilla SRM ({mv['val_f1_receipt_mean'][bv]:.4f} @ Ep {int(ep[bv])})", mv["val_f1_receipt_mean"][tr_mask], c_orange, "dashed", "^", 4),
+        (f"Moc 2b BG-SRM v1 ({mb['val_f1_receipt_mean'][bb]:.4f} @ Ep {int(ep[bb])})", mb["val_f1_receipt_mean"][tr_mask], c_red, "solid", "o", 6),
+        (f"Moc 2c BG-SRM Sat 1/254.5 ({msg['val_f1_receipt_mean'][bsg]:.4f} @ Ep {int(ep[bsg])})", msg["val_f1_receipt_mean"][tr_mask], c_teal, "solid", "d", 5),
+        (f"Moc 2d BG-SRM Sat 2/253.0 ({ms2['val_f1_receipt_mean'][bs2]:.4f} @ Ep {int(ep[bs2])})", ms2["val_f1_receipt_mean"][tr_mask], c_purple, "dotted", "o", 4),
     ]
     for _, yv, col, st, sh, lw in series_a:
         pts = map_pts(ep_tr, yv, box_a, x_lim_a, y_lim_a)
         draw_polyline(draw, pts, col, lw, st)
         for p in pts:
-            draw_marker(draw, p[0], p[1], sh, col, r=7 if col == c_red else 5)
+            draw_marker(draw, p[0], p[1], sh, col, r=6 if col in (c_red, c_teal) else 4)
 
     best_pt_a = map_pts([ep[bb]], [mb["val_f1_receipt_mean"][bb]], box_a, x_lim_a, y_lim_a)[0]
-    gain_a = (mb["val_f1_receipt_mean"][bb] - m1["val_f1_receipt_mean"][b1]) * 100.0
     draw_callout(
         draw,
         best_pt_a,
-        (best_pt_a[0] - 580, best_pt_a[1] + 150),
-        f"BG-SRM: {mb['val_f1_receipt_mean'][bb]:.4f} (+{gain_a:.2f}% vs Moc 1)",
+        (best_pt_a[0] - 680, best_pt_a[1] + 150),
+        f"BG-SRM v1: {mb['val_f1_receipt_mean'][bb]:.4f} | Sat 1/254.5: {msg['val_f1_receipt_mean'][bsg]:.4f}",
         fonts["annot"],
         c_red,
         (165, 20, 25),
@@ -334,15 +339,15 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
     )
     draw_text_left(
         draw,
-        left_x0 + 135,
-        top_y1 - 40,
-        "Ep 0 Zero-shot: 0.3327 (bit-exact across all 3)",
+        left_x0 + 115,
+        top_y1 - 36,
+        "Ep 0 Zero-shot: 0.3327 (bit-exact across all 5)",
         fonts["annot"],
         fill=(71, 85, 105),
     )
     draw_legend(
         draw,
-        (left_x1 - 24, top_y1 - 24),
+        (left_x1 - 22, top_y1 - 22),
         [(lbl, col, st, sh, lw) for lbl, _, col, st, sh, lw in series_a],
         fonts,
         loc="br",
@@ -351,7 +356,7 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
     # -------------------- Panel (b): DocTamper Retention Val F1 --------------------
     box_b = (right_x0, top_y0, right_x1, top_y1)
     x_lim_b = (-0.5, 25.5)
-    y_lim_b = (0.748, 0.790)
+    y_lim_b = (0.742, 0.790)
     draw_axes(
         canvas,
         draw,
@@ -362,7 +367,7 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
         x_lim_b,
         y_lim_b,
         [0, 5, 10, 15, 20, 25],
-        [0.755, 0.765, 0.775, 0.785],
+        [0.750, 0.760, 0.770, 0.780, 0.790],
         lambda v: f"{v:.3f}",
         fonts,
         left_label_offset=135,
@@ -372,47 +377,48 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
     draw_text_left(
         draw,
         right_x0 + 28,
-        zs_pts[0][1] - 28,
+        zs_pts[0][1] - 26,
         "Zero-shot Ep 0 reference (0.7800)",
         fonts["annot"],
         fill=(71, 85, 105),
     )
 
     series_b = [
-        (f"Moc 1 ({m1['val_f1_doctamper'][b1]:.4f} @ best Ep {int(ep[b1])})", m1["val_f1_doctamper"], c_blue, "dashed", "s", 4),
-        (f"Vanilla SRM ({mv['val_f1_doctamper'][bv]:.4f} @ best Ep {int(ep[bv])})", mv["val_f1_doctamper"], c_orange, "dashed", "^", 4),
-        (f"BG-SRM Ours ({mb['val_f1_doctamper'][bb]:.4f}, -0.62% vs Ep 0)", mb["val_f1_doctamper"], c_red, "solid", "o", 7),
+        (f"Moc 1 ({m1['val_f1_doctamper'][b1]:.4f} @ Ep {int(ep[b1])})", m1["val_f1_doctamper"], c_blue, "dashed", "s", 4),
+        (f"Vanilla SRM ({mv['val_f1_doctamper'][bv]:.4f} @ Ep {int(ep[bv])})", mv["val_f1_doctamper"], c_orange, "dashed", "^", 4),
+        (f"BG-SRM v1 ({mb['val_f1_doctamper'][bb]:.4f} @ Ep {int(ep[bb])})", mb["val_f1_doctamper"], c_red, "solid", "o", 6),
+        (f"BG-SRM Sat 1/254.5 ({msg['val_f1_doctamper'][bsg]:.4f} @ Ep {int(ep[bsg])})", msg["val_f1_doctamper"], c_teal, "solid", "d", 5),
+        (f"BG-SRM Sat 2/253.0 ({ms2['val_f1_doctamper'][bs2]:.4f}, -0.38% vs Ep 0)", ms2["val_f1_doctamper"], c_purple, "dotted", "o", 5),
     ]
     for _, yv, col, st, sh, lw in series_b:
         pts = map_pts(ep, yv, box_b, x_lim_b, y_lim_b)
         draw_polyline(draw, pts, col, lw, st)
         for p in pts:
-            draw_marker(draw, p[0], p[1], sh, col, r=7 if col == c_red else 5)
+            draw_marker(draw, p[0], p[1], sh, col, r=6 if col in (c_red, c_purple) else 4)
 
-    best_dt_pt = map_pts([ep[bb]], [mb["val_f1_doctamper"][bb]], box_b, x_lim_b, y_lim_b)[0]
-    gain_dt = (mb["val_f1_doctamper"][bb] - m1["val_f1_doctamper"][b1]) * 100.0
+    best_dt_pt = map_pts([ep[bs2]], [ms2["val_f1_doctamper"][bs2]], box_b, x_lim_b, y_lim_b)[0]
     draw_callout(
         draw,
         best_dt_pt,
-        (right_x1 - 540, top_y0 + 36),
-        f"BG-SRM: {mb['val_f1_doctamper'][bb]:.4f} (+{gain_dt:.2f}% vs Moc 1)",
+        (right_x1 - 660, top_y0 + 34),
+        f"Sat 2/253: {ms2['val_f1_doctamper'][bs2]:.4f} | BG-SRM v1: {mb['val_f1_doctamper'][bb]:.4f}",
         fonts["annot"],
-        c_red,
-        (165, 20, 25),
-        bg_col=(255, 245, 245),
+        c_purple,
+        (85, 35, 130),
+        bg_col=(248, 245, 255),
     )
     draw_legend(
         draw,
-        (right_x1 - 24, top_y1 - 24),
+        (right_x1 - 22, top_y1 - 22),
         [(lbl, col, st, sh, lw) for lbl, _, col, st, sh, lw in series_b],
         fonts,
         loc="br",
     )
 
-    # -------------------- Panel (c): Best-Checkpoint Val F1 Breakdown (Grouped Bars) --------------------
+    # -------------------- Panel (c): Best-Checkpoint Val F1 Breakdown (5 Models) --------------------
     box_c = (left_x0, bot_y0, left_x1, bot_y1)
     x_lim_c = (-0.6, 4.6)
-    y_lim_c = (0.72, 1.01)
+    y_lim_c = (0.72, 1.02)
     subsets = [
         ("T-SROIE", "val_f1_tsroie"),
         ("LaMa", "val_f1_lama"),
@@ -424,7 +430,7 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
         canvas,
         draw,
         box_c,
-        "(c) Best-Checkpoint Val F1 Breakdown by Subset",
+        "(c) Best-Checkpoint Val F1 Breakdown (5 Models)",
         "Validation Subset",
         "Pixel-F1 Score",
         x_lim_c,
@@ -437,17 +443,19 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
         left_label_offset=125,
     )
 
-    bar_w = 50
-    bar_gap = 6
-    group_w = (left_x1 - left_x0) / (x_lim_c[1] - x_lim_c[0])
+    bar_w = 34
+    bar_gap = 4
     models_bar = [
         ("Moc 1 Baseline", m1, b1, c_blue),
         ("Moc 2a Vanilla SRM", mv, bv, c_orange),
-        ("Moc 2b BG-SRM (Ours)", mb, bb, c_red),
+        ("Moc 2b BG-SRM v1", mb, bb, c_red),
+        ("Moc 2c Sat 1/254.5", msg, bsg, c_teal),
+        ("Moc 2d Sat 2/253.0", ms2, bs2, c_purple),
     ]
+    total_grp_w = len(models_bar) * bar_w + (len(models_bar) - 1) * bar_gap
     for g_idx, (_, col_key) in enumerate(subsets):
         gx = left_x0 + (g_idx - x_lim_c[0]) / (x_lim_c[1] - x_lim_c[0]) * (left_x1 - left_x0)
-        start_x = gx - (3 * bar_w + 2 * bar_gap) / 2.0
+        start_x = gx - total_grp_w / 2.0
         for m_idx, (_, m_data, b_idx, b_col) in enumerate(models_bar):
             val = float(m_data[col_key][b_idx])
             bx0 = start_x + m_idx * (bar_w + bar_gap)
@@ -458,7 +466,7 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
             draw_rotated_text(
                 canvas,
                 (bx0 + bx1) / 2,
-                by0 - 52,
+                by0 - 44,
                 f"{val:.4f}",
                 fonts["bar_val"],
                 fill=(20, 25, 35),
@@ -467,78 +475,62 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
 
     draw_legend(
         draw,
-        (left_x1 - 24, bot_y0 + 24),
+        (left_x1 - 22, bot_y0 + 22),
         [(lbl, col, "solid", None, 0) for lbl, _, _, col in models_bar],
         fonts,
         loc="tr",
         is_bar=True,
     )
 
-    # -------------------- Panel (d): SRM Zero-Init Modulation Telemetry --------------------
+    # -------------------- Panel (d): SRM Zero-Init Modulation Telemetry (|w_scale|) --------------------
     box_d = (right_x0, bot_y0, right_x1, bot_y1)
     y_lim_d = (-0.25, 6.4)
-    ry_lim_d = (-0.15, 3.6)
     draw_axes(
         canvas,
         draw,
         box_d,
-        "(d) SRM Zero-Init Modulation Telemetry (|w_scale| & |w_bias|)",
+        "(d) SRM Zero-Init Modulation Telemetry (|w_scale|)",
         "Epoch",
         "|w_scale| (x 1e-3)",
         x_lim_b,
         y_lim_d,
         [0, 5, 10, 15, 20, 25],
-        [0.0, 2.0, 4.0, 6.0],
+        [0.0, 1.5, 3.0, 4.5, 6.0],
         lambda v: f"{v:.1f}",
         fonts,
-        y_label_color=c_red,
+        y_label_color=(25, 35, 55),
         left_label_offset=125,
-        right_axis=(ry_lim_d, [0.0, 1.0, 2.0, 3.0], lambda v: f"{v:.1f}", "|w_bias| (x 1e-3)", c_teal, 120),
     )
 
-    b_ws = mb["srm_scale_abs"] * 1e3
-    v_ws = mv["srm_scale_abs"] * 1e3
-    b_wb = mb["srm_bias_abs"] * 1e3
-    v_wb = mv["srm_bias_abs"] * 1e3
+    srm_runs = [
+        ("Moc 2a Vanilla SRM (Ep 25: 4.43e-3)", mv["srm_scale_abs"] * 1e3, c_orange, "dashed", "^", 5),
+        ("Moc 2b BG-SRM v1 (Ep 25: 3.65e-3)", mb["srm_scale_abs"] * 1e3, c_red, "solid", "o", 6),
+        ("Moc 2d Sat 2/253.0 (Ep 25: 3.28e-3)", ms2["srm_scale_abs"] * 1e3, c_purple, "dotted", "o", 5),
+        ("Moc 2c Sat 1/254.5 (Ep 25: 2.52e-3)", msg["srm_scale_abs"] * 1e3, c_teal, "solid", "d", 6),
+    ]
+    pts_by_name = {}
+    for lbl, yv, col, st, sh, lw in srm_runs:
+        pts = map_pts(ep, yv, box_d, x_lim_b, y_lim_d)
+        pts_by_name[lbl] = pts
+        draw_polyline(draw, pts, col, lw, st)
+        for p in pts:
+            draw_marker(draw, p[0], p[1], sh, col, r=6 if col in (c_red, c_teal) else 5)
 
-    pts_bws = map_pts(ep, b_ws, box_d, x_lim_b, y_lim_d)
-    pts_vws = map_pts(ep, v_ws, box_d, x_lim_b, y_lim_d)
-    pts_bwb = map_pts(ep, b_wb, box_d, x_lim_b, ry_lim_d)
-    pts_vwb = map_pts(ep, v_wb, box_d, x_lim_b, ry_lim_d)
-
-    draw_polyline(draw, pts_vwb, c_gray, 4, "dotted")
-    draw_polyline(draw, pts_bwb, c_teal, 5, "dashed")
-    draw_polyline(draw, pts_vws, c_orange, 5, "dashed")
-    draw_polyline(draw, pts_bws, c_red, 7, "solid")
-
-    for p in pts_vwb:
-        draw_marker(draw, p[0], p[1], "d", c_gray, r=4)
-    for p in pts_bwb:
-        draw_marker(draw, p[0], p[1], "s", c_teal, r=5)
-    for p in pts_vws:
-        draw_marker(draw, p[0], p[1], "^", c_orange, r=5)
-    for p in pts_bws:
-        draw_marker(draw, p[0], p[1], "o", c_red, r=6)
-
+    pts_sat = pts_by_name["Moc 2c Sat 1/254.5 (Ep 25: 2.52e-3)"]
     draw_callout(
         draw,
-        pts_bws[-1],
-        (right_x0 + 610, bot_y0 + 545),
-        f"Converged Ep 25: BG-SRM={b_ws[-1]:.2f}e-3, Vanilla={v_ws[-1]:.2f}e-3",
+        pts_sat[-1],
+        (right_x0 + 490, bot_y1 - 155),
+        "All 4 SRM runs wake cleanly from 0.0 -> stable convergence",
         fonts["annot"],
-        c_red,
-        (165, 20, 25),
-        bg_col=(255, 245, 245),
+        c_teal,
+        (0, 100, 95),
+        bg_col=(240, 253, 250),
     )
     draw_legend(
         draw,
-        (right_x1 - 24, bot_y0 + 24),
-        [
-            ("BG-SRM |w_scale| (left)", c_red, "solid", "o", 6),
-            ("Vanilla |w_scale| (left)", c_orange, "dashed", "^", 5),
-            ("BG-SRM |w_bias| (right)", c_teal, "dashed", "s", 5),
-            ("Vanilla |w_bias| (right)", c_gray, "dotted", "d", 4),
-        ],
+        (right_x1 - 22, bot_y0 + 22),
+        [(lbl, col, st, sh, lw) for lbl, _, col, st, sh, lw in srm_runs],
         fonts,
         loc="tr",
     )
@@ -550,13 +542,15 @@ def plot_ablation(moc1_csv: Path, vanilla_csv: Path, bgsrm_csv: Path, out_path: 
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Plot 300 DPI 4-panel Mốc 2 Ablation report.")
+    ap = argparse.ArgumentParser(description="Plot 300 DPI 4-panel 5-way Mốc 2 Ablation report.")
     ap.add_argument("--moc1", type=Path, default=DEFAULT_MOC1)
     ap.add_argument("--vanilla", type=Path, default=DEFAULT_VANILLA)
     ap.add_argument("--bgsrm", type=Path, default=DEFAULT_BGSRM)
+    ap.add_argument("--satguard", type=Path, default=DEFAULT_SATGUARD)
+    ap.add_argument("--sat253", type=Path, default=DEFAULT_SAT253)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = ap.parse_args()
-    plot_ablation(args.moc1, args.vanilla, args.bgsrm, args.out)
+    plot_ablation(args.moc1, args.vanilla, args.bgsrm, args.satguard, args.sat253, args.out)
 
 
 if __name__ == "__main__":
