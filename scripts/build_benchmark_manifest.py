@@ -120,6 +120,7 @@ def _resolve_ocr(
     condition: str,
     stem: str,
     require_ocr: bool,
+    subdir: str = "images",
 ) -> Path | None:
     if ocr_root is None:
         return None
@@ -128,15 +129,16 @@ def _resolve_ocr(
     if condition != "original":
         candidates.extend(
             [
-                ocr_root / "stress" / dataset / f"{split}_{condition}" / "images" / f"{stem}.png",
-                ocr_root / "stress" / dataset / f"{split}_{condition}" / f"{stem}.png",
-                ocr_root / "data_synth_stress" / dataset / f"{split}_{condition}" / "images" / f"{stem}.png",
+                ocr_root / "stress" / dataset / f"{split}_{condition}" / subdir / f"{stem}.png",
+                ocr_root / "data_synth_stress" / dataset / f"{split}_{condition}" / subdir / f"{stem}.png",
             ]
         )
-    if dataset == "tsroie":
+        if subdir == "images":
+            candidates.append(ocr_root / "stress" / dataset / f"{split}_{condition}" / f"{stem}.png")
+    elif dataset == "tsroie":
         candidates.extend(
             [
-                ocr_root / "tsroie" / split / "images" / f"{stem}.png",
+                ocr_root / "tsroie" / split / subdir / f"{stem}.png",
                 ocr_root / "tsroie" / split / f"{stem}.png",
                 ocr_root / "T-SROIE_test" / f"{stem}.png",
             ]
@@ -159,20 +161,23 @@ def _resolve_ocr(
             ]
         )
     else:
-        candidates.extend(
-            [
-                ocr_root / dataset / split / "images" / f"{stem}.png",
-                ocr_root / dataset / split / f"{stem}.png",
-                ocr_root / dataset / f"{stem}.png",
-            ]
-        )
+        candidates.append(ocr_root / dataset / split / subdir / f"{stem}.png")
+        if subdir == "images":
+            candidates.extend(
+                [
+                    ocr_root / dataset / split / f"{stem}.png",
+                    ocr_root / dataset / f"{stem}.png",
+                ]
+            )
 
     for cand in candidates:
         if cand.is_file():
             return cand
     if require_ocr:
         checked = ", ".join(str(c) for c in candidates[:3])
-        raise FileNotFoundError(f"Missing OCR mask for {dataset}/{split}/{condition}/{stem} (checked {checked})")
+        raise FileNotFoundError(
+            f"Missing OCR mask for {dataset}/{split}/{condition}/{subdir}/{stem} (checked {checked})"
+        )
     return None
 
 
@@ -476,7 +481,7 @@ def build_manifest(
                             _assert_same_bytes(pair_pristine_map[key], pri_p, f"original:{eid}<->{shared_base}")
                         else:
                             pair_pristine_map[key] = pri_p
-                    pri_ocr = _resolve_ocr(ocr_root, gen, split, "original", eid, False)
+                    pri_ocr = _resolve_ocr(ocr_root, gen, split, "original", eid, require_ocr, subdir="pristine")
                     rows.append(
                         _make_row(
                             sid=f"ctrl_{eid}",
@@ -599,6 +604,9 @@ def build_manifest(
                                 _assert_same_bytes(pair_pristine_map[key], pri_p, f"{cond}:{stem}<->{shared_base}")
                             else:
                                 pair_pristine_map[key] = pri_p
+                        pri_ocr = _resolve_ocr(ocr_root, gen, "test", cond, stem, False, subdir="pristine")
+                        if pri_ocr is None and require_ocr:
+                            pri_ocr = _resolve_ocr(ocr_root, gen, "test", "original", stem, True, subdir="pristine")
                         rows.append(
                             _make_row(
                                 sid=f"ctrl_{forged_id}",
@@ -616,7 +624,7 @@ def build_manifest(
                                 control_for=forged_id,
                                 control_id=f"{cond}:crop:{shared_base}",
                                 control_population="paired_crop",
-                                ocr=ocr_p,
+                                ocr=pri_ocr,
                                 qa_flag="",
                                 manifest_dir=manifest_dir,
                             )

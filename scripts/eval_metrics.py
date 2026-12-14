@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 import argparse
 import csv
 import hashlib
@@ -262,7 +263,67 @@ def _select_controls_for_group(group, value, selected, forged, pristine, allow_u
     return []
 
 
-def summarize(rows, image_threshold, allow_unbound_controls=False):
+def _clustered_bootstrap_ci(forged, localized, controls, image_threshold, n_iters, rng):
+    """Compute 95% CIs clustered by unique source_id so derived crops/QFs stay coupled."""
+    by_src_forged = defaultdict(list)
+    by_src_loc = defaultdict(list)
+    by_src_ctrl = defaultdict(list)
+    sources_set = set()
+    for r in forged:
+        k = r["source_id"].casefold()
+        by_src_forged[k].append(r)
+        sources_set.add(k)
+    for r in localized:
+        k = r["source_id"].casefold()
+        by_src_loc[k].append(r)
+        sources_set.add(k)
+    for r in controls:
+        k = r["source_id"].casefold()
+        by_src_ctrl[k].append(r)
+        sources_set.add(k)
+
+    sources = sorted(sources_set)
+    n_src = len(sources)
+    if n_src == 0 or n_iters <= 0:
+        return {}
+
+    samples = {"pixel_f1": [], "image_auc": [], "image_recall": [], "image_fpr": []}
+    for _ in range(n_iters):
+        picked = [sources[int(i)] for i in rng.integers(0, n_src, size=n_src)]
+        b_forged, b_loc, b_ctrl = [], [], []
+        for s in picked:
+            if s in by_src_forged:
+                b_forged.extend(by_src_forged[s])
+            if s in by_src_loc:
+                b_loc.extend(by_src_loc[s])
+            if s in by_src_ctrl:
+                b_ctrl.extend(by_src_ctrl[s])
+        if b_loc:
+            samples["pixel_f1"].append(float(np.mean([r["pixel_f1"] for r in b_loc])))
+        if b_forged:
+            samples["image_recall"].append(float(np.mean([r["image_score"] >= image_threshold for r in b_forged])))
+        if b_ctrl:
+            samples["image_fpr"].append(float(np.mean([r["image_score"] >= image_threshold for r in b_ctrl])))
+        if b_forged and b_ctrl:
+            b_pool = b_forged + b_ctrl
+            samples["image_auc"].append(
+                float(_roc_auc_score([r["label"] for r in b_pool], [r["image_score"] for r in b_pool]))
+            )
+
+    ci_out = {}
+    for metric, vals in samples.items():
+        if len(vals) >= 2:
+            lo, hi = np.percentile(vals, [2.5, 97.5])
+            ci_out[f"{metric}_ci_low"] = float(lo)
+            ci_out[f"{metric}_ci_high"] = float(hi)
+        else:
+            ci_out[f"{metric}_ci_low"] = None
+            ci_out[f"{metric}_ci_high"] = None
+    return ci_out
+
+
+def summarize(rows, image_threshold, allow_unbound_controls=False, bootstrap_iters=0, bootstrap_seed=42):
+    rng = np.random.default_rng(bootstrap_seed) if bootstrap_iters > 0 else None
     output = []
     for model in sorted({r["model"] for r in rows}):
         for condition in sorted({r["condition"] for r in rows if r["model"] == model}):
@@ -340,29 +401,37 @@ def summarize(rows, image_threshold, allow_unbound_controls=False):
                     if forged and controls
                     else None
                 )
-                output.append(
-                    dict(
-                        model=model,
-                        condition=condition,
-                        group=group,
-                        value=value,
-                        n_forged=len(forged),
-                        n_localization=len(localized),
-                        n_pristine_rows=n_rows,
-                        n_pristine=len(controls),
-                        n_forged_receipts=len({r["source_id"].casefold() for r in forged}),
-                        n_pristine_receipts=len({r["source_id"].casefold() for r in controls}),
-                        n_source_receipts=len({r["source_id"].casefold() for r in pool}),
-                        pixel_f1=float(np.mean([r["pixel_f1"] for r in localized])) if localized else None,
-                        pixel_iou=float(np.mean([r["pixel_iou"] for r in localized])) if localized else None,
-                        image_auc=auc,
-                        image_fpr=(
-                            float(np.mean([r["image_score"] >= image_threshold for r in controls]))
-                            if controls
-                            else None
-                        ),
-                    )
+                row_out = dict(
+                    model=model,
+                    condition=condition,
+                    group=group,
+                    value=value,
+                    n_forged=len(forged),
+                    n_localization=len(localized),
+                    n_pristine_rows=n_rows,
+                    n_pristine=len(controls),
+                    n_forged_receipts=len({r["source_id"].casefold() for r in forged}),
+                    n_pristine_receipts=len({r["source_id"].casefold() for r in controls}),
+                    n_source_receipts=len({r["source_id"].casefold() for r in pool}),
+                    pixel_f1=float(np.mean([r["pixel_f1"] for r in localized])) if localized else None,
+                    pixel_iou=float(np.mean([r["pixel_iou"] for r in localized])) if localized else None,
+                    image_auc=auc,
+                    image_recall=(
+                        float(np.mean([r["image_score"] >= image_threshold for r in forged]))
+                        if forged
+                        else None
+                    ),
+                    image_fpr=(
+                        float(np.mean([r["image_score"] >= image_threshold for r in controls]))
+                        if controls
+                        else None
+                    ),
                 )
+                if bootstrap_iters > 0 and rng is not None:
+                    row_out.update(
+                        _clustered_bootstrap_ci(forged, localized, controls, image_threshold, bootstrap_iters, rng)
+                    )
+                output.append(row_out)
     return output
 
 
@@ -381,9 +450,18 @@ def main():
         action="store_true",
         help="Allow sharing unbound paired_crop controls when control_for is absent",
     )
+    parser.add_argument(
+        "--bootstrap-ci",
+        type=int,
+        default=0,
+        help="Clustered bootstrap replicates by source_id for 95%% CIs (0 disables)",
+    )
+    parser.add_argument("--bootstrap-seed", type=int, default=42)
     args = parser.parse_args()
     if args.out.exists():
         parser.error("Output directory must be new")
+    if args.bootstrap_ci < 0:
+        parser.error("--bootstrap-ci must be >= 0")
     if not 0 < args.top_percent <= 100 or not all(
         0 <= x <= 1 for x in (args.pixel_threshold, args.image_threshold)
     ):
@@ -407,7 +485,11 @@ def main():
                 )
             )
         summaries = summarize(
-            rows, args.image_threshold, allow_unbound_controls=args.allow_unbound_controls
+            rows,
+            args.image_threshold,
+            allow_unbound_controls=args.allow_unbound_controls,
+            bootstrap_iters=args.bootstrap_ci,
+            bootstrap_seed=args.bootstrap_seed,
         )
     except (OSError, ValueError, KeyError, csv.Error) as error:
         parser.error(str(error))
@@ -431,6 +513,8 @@ def main():
         pixel_threshold=args.pixel_threshold,
         image_threshold=args.image_threshold,
         allow_unbound_controls=bool(args.allow_unbound_controls),
+        bootstrap_ci=int(args.bootstrap_ci),
+        bootstrap_seed=int(args.bootstrap_seed),
         threshold_selection="explicit; select on validation, not test",
         clean_control_identity="source_id + control_id within condition",
         python_version=platform.python_version(),

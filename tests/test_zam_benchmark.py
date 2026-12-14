@@ -70,6 +70,9 @@ def _build_fixture_tree(tmp_path: Path) -> dict[str, Path]:
     ocr_img = np.zeros((h, w), dtype=np.uint8)
     ocr_img[2:6, 2:12] = 255
 
+    ocr_pri = np.zeros((h, w), dtype=np.uint8)
+    ocr_pri[16:22, 10:20] = 255
+
     # Splits (no overlap between train R_TRAIN and test R001..R004)
     (ds / "splits").mkdir(parents=True, exist_ok=True)
     (ds / "splits" / "findit2_clean_train.txt").write_text("R_TRAIN.png\n", encoding="utf-8")
@@ -98,16 +101,19 @@ def _build_fixture_tree(tmp_path: Path) -> dict[str, Path]:
     _save_mask(ds / "lama" / "test" / "masks" / f"{lama_id}.png", gt_8x8)
     _save_rgb(ds / "lama" / "test" / "pristine" / f"{lama_id}.png", base_rgb)
     _save_mask(ocr_root / "lama" / "test" / "images" / f"{lama_id}.png", ocr_img)
+    _save_mask(ocr_root / "lama" / "test" / "pristine" / f"{lama_id}.png", ocr_pri)
 
     _save_rgb(ds / "sd15" / "test" / "images" / f"{sd_id_ok}.png", forged_rgb)
     _save_mask(ds / "sd15" / "test" / "masks" / f"{sd_id_ok}.png", gt_8x8)
     _save_rgb(ds / "sd15" / "test" / "pristine" / f"{sd_id_ok}.png", base_rgb)
     _save_mask(ocr_root / "sd15" / "test" / "images" / f"{sd_id_ok}.png", ocr_img)
+    _save_mask(ocr_root / "sd15" / "test" / "pristine" / f"{sd_id_ok}.png", ocr_pri)
 
     _save_rgb(ds / "sd15" / "test" / "images" / f"{sd_id_flag}.png", forged_rgb)
     _save_mask(ds / "sd15" / "test" / "masks" / f"{sd_id_flag}.png", gt_8x8)
     _save_rgb(ds / "sd15" / "test" / "pristine" / f"{sd_id_flag}.png", base_rgb)
     _save_mask(ocr_root / "sd15" / "test" / "images" / f"{sd_id_flag}.png", ocr_img)
+    _save_mask(ocr_root / "sd15" / "test" / "pristine" / f"{sd_id_flag}.png", ocr_pri)
 
     # AnyText (2 samples: 1 replacement, 1 insertion) + TextDiffuser (1 paired replacement)
     any_rep = "anytext_rep_test_R002_02"
@@ -118,6 +124,7 @@ def _build_fixture_tree(tmp_path: Path) -> dict[str, Path]:
         _save_mask(ds / gen / "test" / "masks" / f"{gid}.png", gt_8x8)
         _save_rgb(ds / gen / "test" / "pristine" / f"{gid}.png", base_rgb)
         _save_mask(ocr_root / gen / "test" / "images" / f"{gid}.png", ocr_img)
+        _save_mask(ocr_root / gen / "test" / "pristine" / f"{gid}.png", ocr_pri)
 
     # JSONL metadata
     (ds / "manifest_lama.jsonl").write_text(
@@ -546,3 +553,47 @@ def test_load_bgsrm_restores_sat_guard_flags_from_ckpt(tmp_path: Path, monkeypat
         assert meta["srm_sat_guard"] is exp_guard
         assert meta["srm_sat_low"] == pytest.approx(exp_low)
         assert meta["srm_sat_high"] == pytest.approx(exp_high)
+
+
+def test_pristine_ocr_never_uses_forged_images_dir(tmp_path: Path):
+    ocr_root = tmp_path / "ocr_mask"
+    forged_ocr = ocr_root / "lama" / "test" / "images" / "lama_rem_test_R001_01.png"
+    forged_ocr.parent.mkdir(parents=True)
+    forged_ocr.write_bytes(b"forged")
+
+    assert bbm._resolve_ocr(ocr_root, "lama", "test", "original", "lama_rem_test_R001_01", False, subdir="images") == forged_ocr
+    assert bbm._resolve_ocr(ocr_root, "lama", "test", "original", "lama_rem_test_R001_01", False, subdir="pristine") is None
+    assert bbm._resolve_ocr(ocr_root, "lama", "test", "qf70", "lama_rem_test_R001_01", False, subdir="pristine") is None
+
+
+def test_eval_metrics_recall_and_clustered_bootstrap():
+    rows = [
+        {"model": "m", "condition": "original", "group": "x", "id": "f1", "source_id": "S1", "dataset": "lama", "subset": "seen", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 1, "localization": 1, "control_for": "", "control_id": "", "control_population": "unspecified", "image_score": 0.9, "pixel_f1": 0.8, "pixel_iou": 0.7, "image_path": "f1.png", "image_sha256": ""},
+        {"model": "m", "condition": "original", "group": "x", "id": "c1", "source_id": "S1", "dataset": "lama", "subset": "pristine", "split": "test", "op": "removal", "pair_id": "", "control_for": "f1", "control_id": "c1", "control_population": "paired_crop", "image_score": 0.1, "pixel_f1": None, "pixel_iou": None, "image_path": "c1.png", "image_sha256": "h1"},
+        {"model": "m", "condition": "original", "group": "x", "id": "f2", "source_id": "S2", "dataset": "lama", "subset": "seen", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 1, "localization": 1, "control_for": "", "control_id": "", "control_population": "unspecified", "image_score": 0.3, "pixel_f1": 0.6, "pixel_iou": 0.5, "image_path": "f2.png", "image_sha256": ""},
+        {"model": "m", "condition": "original", "group": "x", "id": "c2", "source_id": "S2", "dataset": "lama", "subset": "pristine", "split": "test", "op": "removal", "pair_id": "", "control_for": "f2", "control_id": "c2", "control_population": "paired_crop", "image_score": 0.6, "pixel_f1": None, "pixel_iou": None, "image_path": "c2.png", "image_sha256": "h2"},
+    ]
+    res = em.summarize(rows, image_threshold=0.5, bootstrap_iters=30, bootstrap_seed=7)
+    all_row = next(r for r in res if r["group"] == "all")
+    assert all_row["image_recall"] == pytest.approx(0.5)
+    assert all_row["image_fpr"] == pytest.approx(0.5)
+    assert all_row["pixel_f1_ci_low"] <= all_row["pixel_f1_ci_high"]
+    assert all_row["image_recall_ci_low"] <= all_row["image_recall_ci_high"]
+
+
+def test_resume_guard_rejects_mismatched_metadata(tmp_path: Path):
+    meta = {
+        "model_type": "bgsrm",
+        "model_meta": {"arch": "ADCDNetWithBGSRM", "srm_mode": "bgsrm", "srm_sat_guard": False},
+        "ckpt_sha256": "aaa",
+        "manifest_sha256": "bbb",
+        "max_size": 512,
+        "dct_mode_requested": "native_jpeg",
+        "ocr_mode_requested": "auto",
+    }
+    (tmp_path / "infer_run.json").write_text(json.dumps(meta), encoding="utf-8")
+    rbi._validate_resume_metadata(tmp_path, meta, force_resume=False)
+    changed = {**meta, "ckpt_sha256": "ccc"}
+    with pytest.raises(RuntimeError, match="ckpt_sha256"):
+        rbi._validate_resume_metadata(tmp_path, changed, force_resume=False)
+    rbi._validate_resume_metadata(tmp_path, changed, force_resume=True)

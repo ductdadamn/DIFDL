@@ -397,6 +397,36 @@ def _make_external_predictor(args, device, qt_dict):
     return predict_dtd, {"external_repo": str(repo)}
 
 
+def _validate_resume_metadata(out_dir: Path, current: dict, force_resume: bool) -> None:
+    meta_path = out_dir / "infer_run.json"
+    if force_resume or not meta_path.is_file():
+        return
+    prev = json.loads(meta_path.read_text(encoding="utf-8"))
+    mismatches = []
+    for key in (
+        "model_type",
+        "ckpt_sha256",
+        "manifest_sha256",
+        "max_size",
+        "dct_mode_requested",
+        "ocr_mode_requested",
+    ):
+        if prev.get(key) != current.get(key):
+            mismatches.append(f"{key}: prev={prev.get(key)!r} != curr={current.get(key)!r}")
+    prev_mm = prev.get("model_meta") or {}
+    curr_mm = current.get("model_meta") or {}
+    for key in ("arch", "srm_mode", "srm_trunc", "srm_win", "srm_sat_guard", "srm_sat_low", "srm_sat_high"):
+        if key in prev_mm or key in curr_mm:
+            if prev_mm.get(key) != curr_mm.get(key):
+                mismatches.append(f"model_meta.{key}: prev={prev_mm.get(key)!r} != curr={curr_mm.get(key)!r}")
+    if mismatches:
+        joined = "; ".join(mismatches)
+        raise RuntimeError(
+            f"Refusing --resume into {out_dir} with mismatched run config ({joined}). "
+            "Use a new --out-dir or pass --force-resume."
+        )
+
+
 def run_inference(args) -> dict:
     import torch
     import torch.nn.functional as F
@@ -433,6 +463,23 @@ def run_inference(args) -> dict:
     else:
         model = None
         ext_predict, model_meta = _make_external_predictor(args, device, qt_dict)
+
+    ckpt_hash = sha256_file(args.ckpt) if args.ckpt and args.ckpt.is_file() else None
+    manifest_hash = sha256_file(args.manifest)
+    if args.resume:
+        _validate_resume_metadata(
+            args.out_dir,
+            {
+                "model_type": args.model_type,
+                "model_meta": model_meta,
+                "ckpt_sha256": ckpt_hash,
+                "manifest_sha256": manifest_hash,
+                "max_size": args.max_size,
+                "dct_mode_requested": args.dct_mode,
+                "ocr_mode_requested": args.ocr_mode,
+            },
+            force_resume=bool(getattr(args, "force_resume", False)),
+        )
 
     dct_sources = {}
     ocr_sources = {}
@@ -533,9 +580,9 @@ def run_inference(args) -> dict:
         "model_type": args.model_type,
         "model_meta": model_meta,
         "ckpt": str(args.ckpt.resolve()) if args.ckpt and args.ckpt.is_file() else None,
-        "ckpt_sha256": sha256_file(args.ckpt) if args.ckpt and args.ckpt.is_file() else None,
+        "ckpt_sha256": ckpt_hash,
         "manifest": str(args.manifest.resolve()),
-        "manifest_sha256": sha256_file(args.manifest),
+        "manifest_sha256": manifest_hash,
         "code_revision": git_rev,
         "split": args.split,
         "conditions": args.condition or "ALL",
@@ -600,6 +647,11 @@ def parse_args():
     ap.add_argument("--amp", dest="amp", action="store_true", default=True)
     ap.add_argument("--no-amp", dest="amp", action="store_false")
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument(
+        "--force-resume",
+        action="store_true",
+        help="Allow --resume even when infer_run.json config differs (not recommended)",
+    )
     ap.add_argument("--limit", type=int, default=0)
     return ap.parse_args()
 

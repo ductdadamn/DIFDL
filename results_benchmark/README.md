@@ -49,5 +49,16 @@ Thư mục này lưu trữ bản tổng hợp nhẹ (loại bỏ 39.510 file `.n
 
 ## 3. Việc còn lại trước `Code Freeze 20/12`
 1. **Zang / Zam:** Chạy bổ sung inference cho **`Mốc 2c (SatGuard 1.0/254.5)`** và **`Mốc 2d (SatGuard 2.0/253.0)`** bằng `scripts/run_benchmark_infer.py` (đã vá đọc cờ `srm_sat_guard/srm_sat_low/srm_sat_high` từ checkpoint) + xuất `forensic_maps` (`--export-forensic-maps`) cho Mỹ.
-2. **Mỹ:** Hoàn tất 25–30 ảnh **Commercial AI thật** (GPT/Gemini/Canva) cho Test Set 4 + vẽ bộ hình 300 DPI `PPE` vs `BG-SRM`.
-3. **Kiều:** Chốt giao thức `aggregation` (`top-0.1%` vs `max`) + ngưỡng chọn trên tập Val để chạy lại `eval_metrics.py` trên kho `.npy` đã lưu.
+2. **Mỹ:** Hoàn tất 25–30 ảnh **Commercial AI thật** (GPT/Gemini/Canva) cho Test Set 4 + vẽ bộ hình 300 DPI `PPE` vs `BG-SRM`. *(Đã hoàn tất tại `commercial-test-v2/` với `33` ca thật; đã có `scripts/prepare_commercial_csv.py`)*.
+3. **Kiều:** Chốt giao thức `aggregation` (`top-0.1%` vs `max`) + ngưỡng chọn trên tập Val để chạy lại `eval_metrics.py` trên kho `.npy` đã lưu (báo `image_recall` kèm `image_fpr`).
+
+---
+
+## 4. Bản vá Benchmark & Gói Metadata Chống Leakage (`14/12/2026`, sau kiểm tra góp ý của Quang)
+1. **Lỗi OCR mask trên `paired_crop` đã vá trong `scripts/build_benchmark_manifest.py`:**
+   - Trong đợt chạy `12/12`, `_resolve_ocr()` chỉ trỏ vào `ocr_mask/.../images/`, làm `2.697` dòng `ctrl_*` (`paired_crop`) nhận nhầm OCR mask của ảnh giả thay vì `ocr_mask/.../pristine/` (đã có sẵn trên đĩa và lệch `1.6%–2.9%` so với ảnh giả).
+   - **Phạm vi ảnh hưởng:** Chỉ ảnh hưởng **`paired_crop` FPR & Image-level AUC** của `ADCD-Net / Mốc 1 / Mốc 2a / Mốc 2b` (chữ thật trên ảnh LaMa/SD-1.5 sạch bị đánh dấu là nền giấy `ocr_mask==0`). **KHÔNG ảnh hưởng** Pixel-F1 / IoU trên ảnh giả, **`FPR-183`**, hay `TruFor / DTD`.
+   - **Khắc phục:** Đã sửa `build_benchmark_manifest.py` để resolve đúng `pristine/` OCR, thêm `image_recall` + `--bootstrap-ci` (clustered theo `source_id`) vào `scripts/eval_metrics.py`, và thêm `--resume` metadata guard vào `scripts/run_benchmark_infer.py`. Zang/Zam chỉ cần chạy lại inference cho `1.347` `paired_crop` sạch vào thư mục mới (~2–3 phút/model).
+2. **Metadata tập Test dùng chung (cung cấp cho Quang / `MEF-Net` để đảm bảo Zero Leakage & công bằng):**
+   - `results_benchmark/test_source_ids_198.txt`: Danh sách toàn bộ `198` `source_id` tập Test (`183` sạch `findit2/test` + `15` hóa đơn giả thuộc `findit2/test` trong `T-SROIE test`) — **bắt buộc loại trừ 100%** khỏi mọi tập Train/Val tự dựng.
+   - `results_benchmark/test_set_metadata_summary.csv`: Tọa độ `crop_xyxy`, kích thước hóa đơn gốc (`orig_width × orig_height`), số pixel và tỉ lệ diện tích vùng giả (`mask_pixels`, `mask_area_pct`) của toàn bộ `1.255` mẫu giả gốc thuộc Test Set 1, 2 và 4.
