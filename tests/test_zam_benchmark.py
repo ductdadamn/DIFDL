@@ -597,3 +597,53 @@ def test_resume_guard_rejects_mismatched_metadata(tmp_path: Path):
     with pytest.raises(RuntimeError, match="ckpt_sha256"):
         rbi._validate_resume_metadata(tmp_path, changed, force_resume=False)
     rbi._validate_resume_metadata(tmp_path, changed, force_resume=True)
+
+    orphan = tmp_path / "orphan"
+    orphan.mkdir()
+    np.save(orphan / "x.npy", np.zeros((4, 4), dtype=np.float32))
+    with pytest.raises(RuntimeError, match="without infer_run.json"):
+        rbi._validate_resume_metadata(orphan, meta, force_resume=False)
+
+
+def test_commercial_pristine_ocr_never_falls_back_to_forged(tmp_path: Path):
+    import prepare_commercial_csv as pcc
+
+    ocr_root = tmp_path / "ocr"
+    forged_ocr = ocr_root / "commercial" / "c1.png"
+    forged_ocr.parent.mkdir(parents=True)
+    forged_ocr.write_bytes(b"forged")
+
+    assert pcc._resolve_ocr(ocr_root, "c1", subdir="images") == forged_ocr
+    assert pcc._resolve_ocr(ocr_root, "c1", subdir="pristine") is None
+
+    pri_ocr = ocr_root / "commercial" / "pristine" / "c1.png"
+    pri_ocr.parent.mkdir(parents=True)
+    pri_ocr.write_bytes(b"pristine")
+    assert pcc._resolve_ocr(ocr_root, "c1", subdir="pristine") == pri_ocr
+
+
+def test_eval_metrics_pr_auc_size_bins_and_paired_diffs():
+    assert em._average_precision_score([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) == pytest.approx(5.0 / 6.0)
+    assert em._average_precision_score([0, 1], [0.5, 0.5]) == pytest.approx(0.5)
+
+    rows = [
+        {"model": "a", "condition": "original", "id": "f1", "source_id": "S1", "dataset": "lama", "subset": "seen", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 1, "localization": 1, "control_for": "", "control_id": "", "control_population": "unspecified", "mask_area_pct": 0.1, "image_score": 0.9, "pixel_f1": 0.8, "pixel_iou": 0.7, "image_path": "f1.png", "image_sha256": ""},
+        {"model": "a", "condition": "original", "id": "c1", "source_id": "S1", "dataset": "lama", "subset": "pristine", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 0, "localization": 0, "control_for": "f1", "control_id": "c1", "control_population": "paired_crop", "mask_area_pct": None, "image_score": 0.1, "pixel_f1": None, "pixel_iou": None, "image_path": "c1.png", "image_sha256": "h1"},
+        {"model": "a", "condition": "original", "id": "f2", "source_id": "S2", "dataset": "lama", "subset": "seen", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 1, "localization": 1, "control_for": "", "control_id": "", "control_population": "unspecified", "mask_area_pct": 2.5, "image_score": 0.7, "pixel_f1": 0.9, "pixel_iou": 0.8, "image_path": "f2.png", "image_sha256": ""},
+        {"model": "a", "condition": "original", "id": "c2", "source_id": "S2", "dataset": "lama", "subset": "pristine", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 0, "localization": 0, "control_for": "f2", "control_id": "c2", "control_population": "paired_crop", "mask_area_pct": None, "image_score": 0.2, "pixel_f1": None, "pixel_iou": None, "image_path": "c2.png", "image_sha256": "h2"},
+        {"model": "b", "condition": "original", "id": "f1", "source_id": "S1", "dataset": "lama", "subset": "seen", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 1, "localization": 1, "control_for": "", "control_id": "", "control_population": "unspecified", "mask_area_pct": 0.1, "image_score": 0.8, "pixel_f1": 0.6, "pixel_iou": 0.5, "image_path": "f1.png", "image_sha256": ""},
+        {"model": "b", "condition": "original", "id": "c1", "source_id": "S1", "dataset": "lama", "subset": "pristine", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 0, "localization": 0, "control_for": "f1", "control_id": "c1", "control_population": "paired_crop", "mask_area_pct": None, "image_score": 0.6, "pixel_f1": None, "pixel_iou": None, "image_path": "c1.png", "image_sha256": "h1"},
+        {"model": "b", "condition": "original", "id": "f2", "source_id": "S2", "dataset": "lama", "subset": "seen", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 1, "localization": 1, "control_for": "", "control_id": "", "control_population": "unspecified", "mask_area_pct": 2.5, "image_score": 0.4, "pixel_f1": 0.8, "pixel_iou": 0.7, "image_path": "f2.png", "image_sha256": ""},
+        {"model": "b", "condition": "original", "id": "c2", "source_id": "S2", "dataset": "lama", "subset": "pristine", "split": "test", "op": "removal", "pair_id": "", "qa_flag": "", "label": 0, "localization": 0, "control_for": "f2", "control_id": "c2", "control_population": "paired_crop", "mask_area_pct": None, "image_score": 0.3, "pixel_f1": None, "pixel_iou": None, "image_path": "c2.png", "image_sha256": "h2"},
+    ]
+    sums = em.summarize([r for r in rows if r["model"] == "a"], image_threshold=0.5)
+    by_gv = {(s["group"], s["value"]): s for s in sums}
+    assert by_gv[("all", "ALL")]["image_pr_auc"] == pytest.approx(1.0)
+    assert by_gv[("size_bin", "tiny_lt_0.2pct")]["pixel_f1"] == pytest.approx(0.8)
+    assert by_gv[("size_bin", "medium_ge_1pct")]["pixel_f1"] == pytest.approx(0.9)
+
+    diffs = em.summarize_paired_diffs(rows, [("a", "b")], image_threshold=0.5, bootstrap_iters=40, bootstrap_seed=42)
+    d_all = next(d for d in diffs if d["group"] == "all")
+    assert d_all["delta_pixel_f1"] == pytest.approx(0.15)
+    assert d_all["delta_image_fpr"] == pytest.approx(-0.5)
+    assert d_all["delta_pixel_f1_ci_low"] <= d_all["delta_pixel_f1_ci_high"]

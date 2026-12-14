@@ -399,7 +399,14 @@ def _make_external_predictor(args, device, qt_dict):
 
 def _validate_resume_metadata(out_dir: Path, current: dict, force_resume: bool) -> None:
     meta_path = out_dir / "infer_run.json"
-    if force_resume or not meta_path.is_file():
+    if force_resume:
+        return
+    if not meta_path.is_file():
+        if any(out_dir.glob("*.npy")):
+            raise RuntimeError(
+                f"Refusing --resume into {out_dir}: found existing .npy maps without infer_run.json. "
+                "Use a new --out-dir or pass --force-resume."
+            )
         return
     prev = json.loads(meta_path.read_text(encoding="utf-8"))
     mismatches = []
@@ -466,20 +473,41 @@ def run_inference(args) -> dict:
 
     ckpt_hash = sha256_file(args.ckpt) if args.ckpt and args.ckpt.is_file() else None
     manifest_hash = sha256_file(args.manifest)
+    try:
+        git_rev = subprocess.run(
+            ["git", "-C", str(_repo_root()), "rev-parse", "HEAD"], capture_output=True, text=True
+        ).stdout.strip()
+    except OSError:
+        git_rev = ""
+
+    base_meta = {
+        "status": "running",
+        "model_type": args.model_type,
+        "model_meta": model_meta,
+        "ckpt": str(args.ckpt.resolve()) if args.ckpt and args.ckpt.is_file() else None,
+        "ckpt_sha256": ckpt_hash,
+        "manifest": str(args.manifest.resolve()),
+        "manifest_sha256": manifest_hash,
+        "code_revision": git_rev,
+        "split": args.split,
+        "conditions": args.condition or "ALL",
+        "datasets": args.dataset or "ALL",
+        "max_size": args.max_size,
+        "dct_mode_requested": args.dct_mode,
+        "ocr_mode_requested": args.ocr_mode,
+        "device": str(device),
+        "amp_fp16": use_amp,
+        "n_records": len(records),
+        "python_version": platform.python_version(),
+        "torch_version": torch.__version__,
+    }
     if args.resume:
         _validate_resume_metadata(
             args.out_dir,
-            {
-                "model_type": args.model_type,
-                "model_meta": model_meta,
-                "ckpt_sha256": ckpt_hash,
-                "manifest_sha256": manifest_hash,
-                "max_size": args.max_size,
-                "dct_mode_requested": args.dct_mode,
-                "ocr_mode_requested": args.ocr_mode,
-            },
+            base_meta,
             force_resume=bool(getattr(args, "force_resume", False)),
         )
+    (args.out_dir / "infer_run.json").write_text(json.dumps(base_meta, indent=2), encoding="utf-8")
 
     dct_sources = {}
     ocr_sources = {}
@@ -569,37 +597,14 @@ def run_inference(args) -> dict:
             print(f"[{args.model_type}] {idx}/{len(records)} maps saved -> {args.out_dir}", flush=True)
 
     elapsed = time.perf_counter() - t0
-    try:
-        git_rev = subprocess.run(
-            ["git", "-C", str(_repo_root()), "rev-parse", "HEAD"], capture_output=True, text=True
-        ).stdout.strip()
-    except OSError:
-        git_rev = ""
-
     meta = {
-        "model_type": args.model_type,
-        "model_meta": model_meta,
-        "ckpt": str(args.ckpt.resolve()) if args.ckpt and args.ckpt.is_file() else None,
-        "ckpt_sha256": ckpt_hash,
-        "manifest": str(args.manifest.resolve()),
-        "manifest_sha256": manifest_hash,
-        "code_revision": git_rev,
-        "split": args.split,
-        "conditions": args.condition or "ALL",
-        "datasets": args.dataset or "ALL",
-        "max_size": args.max_size,
-        "dct_mode_requested": args.dct_mode,
+        **base_meta,
+        "status": "complete",
         "dct_sources_actual": dct_sources,
-        "ocr_mode_requested": args.ocr_mode,
         "ocr_sources_actual": ocr_sources,
-        "device": str(device),
-        "amp_fp16": use_amp,
-        "n_records": len(records),
         "skipped_existing": skipped_existing,
         "forensic_maps_exported": forensic_exported,
         "elapsed_sec": round(elapsed, 2),
-        "python_version": platform.python_version(),
-        "torch_version": torch.__version__,
     }
     (args.out_dir / "infer_run.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     return meta

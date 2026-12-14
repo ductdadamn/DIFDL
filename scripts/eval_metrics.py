@@ -15,9 +15,11 @@ import numpy as np
 from PIL import Image
 try:
     from sklearn import __version__ as sklearn_version
+    from sklearn.metrics import average_precision_score as _sklearn_ap_score
     from sklearn.metrics import roc_auc_score as _sklearn_roc_auc_score
 except ImportError:  # Allow inference/manifest scripts & minimal venvs without scikit-learn
     sklearn_version = "numpy-fallback"
+    _sklearn_ap_score = None
     _sklearn_roc_auc_score = None
 
 PROTOCOL_VERSION = "difdl-eval-v2"
@@ -45,6 +47,47 @@ def _roc_auc_score(y_true, y_score) -> float:
         ranks[i : j + 1] = 0.5 * (i + j) + 1.0
         i = j + 1
     return float((ranks[true_sorted == 1].sum() - n_pos * (n_pos + 1) / 2.0) / (n_pos * n_neg))
+
+
+def _average_precision_score(y_true, y_score) -> float:
+    if _sklearn_ap_score is not None:
+        return float(_sklearn_ap_score(y_true, y_score))
+    y_true_arr = np.asarray(y_true, dtype=np.int64)
+    y_score_arr = np.asarray(y_score, dtype=np.float64)
+    n_pos = int(np.count_nonzero(y_true_arr == 1))
+    if n_pos == 0:
+        return 0.0
+    order = np.argsort(-y_score_arr, kind="mergesort")
+    scores_desc = y_score_arr[order]
+    true_desc = (y_true_arr[order] == 1).astype(np.int64)
+    tp = 0
+    total = 0
+    prev_recall = 0.0
+    ap = 0.0
+    n = len(scores_desc)
+    i = 0
+    while i < n:
+        j = i
+        while j + 1 < n and scores_desc[j + 1] == scores_desc[i]:
+            j += 1
+        tp += int(true_desc[i : j + 1].sum())
+        total = j + 1
+        recall = tp / n_pos
+        precision = tp / total
+        ap += (recall - prev_recall) * precision
+        prev_recall = recall
+        i = j + 1
+    return float(ap)
+
+
+def _mask_size_bin(area_pct: float | None) -> str | None:
+    if area_pct is None:
+        return None
+    if area_pct < 0.2:
+        return "tiny_lt_0.2pct"
+    if area_pct < 1.0:
+        return "small_0.2_to_1pct"
+    return "medium_ge_1pct"
 
 
 def sha256_file(path: Path) -> str:
@@ -183,11 +226,12 @@ def score_records(records, prediction_dir, model, pixel_threshold, aggregation, 
             n = max(1, math.ceil(prob.size * top_percent / 100.0))
             score = float(np.partition(prob.ravel(), prob.size - n)[-n:].mean(dtype=np.float64))
 
-        f1 = iou = None
+        f1 = iou = mask_area_pct = None
         if record["localization"]:
             gt = load_binary_mask(record["mask"])
             if gt.shape != prob.shape or not gt.any():
                 raise ValueError(f"Invalid forged GT mask: {record['id']}")
+            mask_area_pct = float(gt.mean() * 100.0)
             pred = prob >= pixel_threshold
             tp = int(np.count_nonzero(pred & gt))
             denom = int(pred.sum()) + int(gt.sum())
@@ -215,6 +259,7 @@ def score_records(records, prediction_dir, model, pixel_threshold, aggregation, 
                 control_for=record["control_for"],
                 control_id=record["control_id"],
                 control_population=record["control_population"],
+                mask_area_pct=mask_area_pct,
                 image_score=score,
                 pixel_f1=f1,
                 pixel_iou=iou,
@@ -287,7 +332,7 @@ def _clustered_bootstrap_ci(forged, localized, controls, image_threshold, n_iter
     if n_src == 0 or n_iters <= 0:
         return {}
 
-    samples = {"pixel_f1": [], "image_auc": [], "image_recall": [], "image_fpr": []}
+    samples = {"pixel_f1": [], "image_auc": [], "image_pr_auc": [], "image_recall": [], "image_fpr": []}
     for _ in range(n_iters):
         picked = [sources[int(i)] for i in rng.integers(0, n_src, size=n_src)]
         b_forged, b_loc, b_ctrl = [], [], []
@@ -306,9 +351,10 @@ def _clustered_bootstrap_ci(forged, localized, controls, image_threshold, n_iter
             samples["image_fpr"].append(float(np.mean([r["image_score"] >= image_threshold for r in b_ctrl])))
         if b_forged and b_ctrl:
             b_pool = b_forged + b_ctrl
-            samples["image_auc"].append(
-                float(_roc_auc_score([r["label"] for r in b_pool], [r["image_score"] for r in b_pool]))
-            )
+            y_true_b = [r["label"] for r in b_pool]
+            y_score_b = [r["image_score"] for r in b_pool]
+            samples["image_auc"].append(float(_roc_auc_score(y_true_b, y_score_b)))
+            samples["image_pr_auc"].append(float(_average_precision_score(y_true_b, y_score_b)))
 
     ci_out = {}
     for metric, vals in samples.items():
@@ -322,70 +368,81 @@ def _clustered_bootstrap_ci(forged, localized, controls, image_threshold, n_iter
     return ci_out
 
 
+def _build_condition_groups(batch):
+    pristine = [r for r in batch if not r["label"]]
+    forged_all = [r for r in batch if r["label"]]
+
+    groups = [("all", "ALL", batch)]
+    for field in ("subset", "dataset", "op", "control_population"):
+        pool_src = pristine if field == "control_population" else batch
+        values = {r[field] for r in pool_src}
+        groups.extend(
+            (field, value, [r for r in pool_src if r[field] == value])
+            for value in sorted(values)
+        )
+
+    dataset_ops = sorted(
+        {(r["dataset"], r["op"]) for r in forged_all if r["op"] != "unspecified"}
+    )
+    for ds, op_val in dataset_ops:
+        groups.append(
+            (
+                "dataset_op",
+                f"{ds}:{op_val}",
+                [r for r in batch if r["dataset"] == ds and r["op"] == op_val],
+            )
+        )
+
+    size_bins = defaultdict(list)
+    for r in forged_all:
+        if r.get("pixel_f1") is not None:
+            bname = _mask_size_bin(r.get("mask_area_pct"))
+            if bname is not None:
+                size_bins[bname].append(r)
+    for bname in ("tiny_lt_0.2pct", "small_0.2_to_1pct", "medium_ge_1pct"):
+        if size_bins.get(bname):
+            groups.append(("size_bin", bname, size_bins[bname]))
+
+    lama_sd = [r for r in batch if r["dataset"] in ("lama", "sd15")]
+    if any(r["dataset"] == "lama" for r in lama_sd) and any(r["dataset"] == "sd15" for r in lama_sd):
+        groups.append(("pool", "lama+sd15", lama_sd))
+
+    if any(r["dataset"] == "tsroie" for r in forged_all) and any(
+        r["dataset"] in ("lama", "sd15") for r in forged_all
+    ):
+        groups.append(
+            (
+                "pool",
+                "seen_single_pass",
+                [r for r in batch if r["subset"] == "seen" and r["dataset"] != "tsroie"],
+            )
+        )
+
+    sd15_flagged = [r for r in forged_all if r["dataset"] == "sd15" and r["qa_flag"]]
+    if sd15_flagged:
+        groups.append(
+            (
+                "pool",
+                "sd15_clean_qa",
+                [r for r in batch if r["dataset"] == "sd15" and not r["qa_flag"]],
+            )
+        )
+
+    comm_forged = [r for r in forged_all if r["subset"] == "commercial"]
+    full_clean = [r for r in pristine if r["control_population"] == "full_receipt"]
+    if comm_forged and full_clean:
+        groups.append(("pool", "commercial_vs_full_receipt", comm_forged + full_clean))
+
+    return pristine, groups
+
+
 def summarize(rows, image_threshold, allow_unbound_controls=False, bootstrap_iters=0, bootstrap_seed=42):
     rng = np.random.default_rng(bootstrap_seed) if bootstrap_iters > 0 else None
     output = []
     for model in sorted({r["model"] for r in rows}):
         for condition in sorted({r["condition"] for r in rows if r["model"] == model}):
             batch = [r for r in rows if r["model"] == model and r["condition"] == condition]
-            pristine = [r for r in batch if not r["label"]]
-            forged_all = [r for r in batch if r["label"]]
-
-            groups = [("all", "ALL", batch)]
-            for field in ("subset", "dataset", "op", "control_population"):
-                pool_src = pristine if field == "control_population" else batch
-                values = {r[field] for r in pool_src}
-                groups.extend(
-                    (field, value, [r for r in pool_src if r[field] == value])
-                    for value in sorted(values)
-                )
-
-            # Dataset x Operation breakdown (e.g. anytext:replacement, anytext:insertion, textdiffuser:replacement)
-            dataset_ops = sorted(
-                {(r["dataset"], r["op"]) for r in forged_all if r["op"] != "unspecified"}
-            )
-            for ds, op_val in dataset_ops:
-                groups.append(
-                    (
-                        "dataset_op",
-                        f"{ds}:{op_val}",
-                        [r for r in batch if r["dataset"] == ds and r["op"] == op_val],
-                    )
-                )
-
-            # Pooled paired LaMa + SD-1.5 group (required by MASTER_PLAN Table V.2 & ZAM_BENCHMARK_NOTES)
-            lama_sd = [r for r in batch if r["dataset"] in ("lama", "sd15")]
-            if any(r["dataset"] == "lama" for r in lama_sd) and any(r["dataset"] == "sd15" for r in lama_sd):
-                groups.append(("pool", "lama+sd15", lama_sd))
-
-            # Separate single-pass seen stress from T-SROIE 2nd-pass compression
-            if any(r["dataset"] == "tsroie" for r in forged_all) and any(
-                r["dataset"] in ("lama", "sd15") for r in forged_all
-            ):
-                groups.append(
-                    (
-                        "pool",
-                        "seen_single_pass",
-                        [r for r in batch if r["subset"] == "seen" and r["dataset"] != "tsroie"],
-                    )
-                )
-
-            # SD-1.5 ink-QA sensitivity row when flagged samples exist
-            sd15_flagged = [r for r in forged_all if r["dataset"] == "sd15" and r["qa_flag"]]
-            if sd15_flagged:
-                groups.append(
-                    (
-                        "pool",
-                        "sd15_clean_qa",
-                        [r for r in batch if r["dataset"] == "sd15" and not r["qa_flag"]],
-                    )
-                )
-
-            # Commercial vs 183 full clean receipts (when both exist in same condition)
-            comm_forged = [r for r in forged_all if r["subset"] == "commercial"]
-            full_clean = [r for r in pristine if r["control_population"] == "full_receipt"]
-            if comm_forged and full_clean:
-                groups.append(("pool", "commercial_vs_full_receipt", comm_forged + full_clean))
+            pristine, groups = _build_condition_groups(batch)
 
             for group, value, selected in groups:
                 forged = [r for r in selected if r["label"]]
@@ -396,11 +453,14 @@ def summarize(rows, image_threshold, allow_unbound_controls=False, bootstrap_ite
                 n_rows = len(controls)
                 controls = _deduplicate(controls)
                 pool = forged + controls
-                auc = (
-                    float(_roc_auc_score([r["label"] for r in pool], [r["image_score"] for r in pool]))
-                    if forged and controls
-                    else None
-                )
+                if forged and controls:
+                    y_true = [r["label"] for r in pool]
+                    y_score = [r["image_score"] for r in pool]
+                    auc = float(_roc_auc_score(y_true, y_score))
+                    pr_auc = float(_average_precision_score(y_true, y_score))
+                else:
+                    auc = None
+                    pr_auc = None
                 row_out = dict(
                     model=model,
                     condition=condition,
@@ -416,6 +476,7 @@ def summarize(rows, image_threshold, allow_unbound_controls=False, bootstrap_ite
                     pixel_f1=float(np.mean([r["pixel_f1"] for r in localized])) if localized else None,
                     pixel_iou=float(np.mean([r["pixel_iou"] for r in localized])) if localized else None,
                     image_auc=auc,
+                    image_pr_auc=pr_auc,
                     image_recall=(
                         float(np.mean([r["image_score"] >= image_threshold for r in forged]))
                         if forged
@@ -431,6 +492,119 @@ def summarize(rows, image_threshold, allow_unbound_controls=False, bootstrap_ite
                     row_out.update(
                         _clustered_bootstrap_ci(forged, localized, controls, image_threshold, bootstrap_iters, rng)
                     )
+                output.append(row_out)
+    return output
+
+
+def _group_metrics(forged, localized, controls, image_threshold):
+    out = {
+        "pixel_f1": float(np.mean([r["pixel_f1"] for r in localized])) if localized else None,
+        "image_recall": float(np.mean([r["image_score"] >= image_threshold for r in forged])) if forged else None,
+        "image_fpr": float(np.mean([r["image_score"] >= image_threshold for r in controls])) if controls else None,
+        "image_auc": None,
+        "image_pr_auc": None,
+    }
+    if forged and controls:
+        pool = forged + controls
+        y_t = [r["label"] for r in pool]
+        y_s = [r["image_score"] for r in pool]
+        out["image_auc"] = float(_roc_auc_score(y_t, y_s))
+        out["image_pr_auc"] = float(_average_precision_score(y_t, y_s))
+    return out
+
+
+def summarize_paired_diffs(
+    rows,
+    pairs: list[tuple[str, str]],
+    image_threshold: float,
+    allow_unbound_controls: bool = False,
+    bootstrap_iters: int = 0,
+    bootstrap_seed: int = 42,
+):
+    """Compute paired A - B differences and optional source_id-clustered 95% CIs."""
+    rng = np.random.default_rng(bootstrap_seed) if bootstrap_iters > 0 else None
+    allowed_groups = {"all", "subset", "dataset", "control_population", "size_bin", "pool"}
+    models_present = {r["model"] for r in rows}
+    output = []
+
+    for model_a, model_b in pairs:
+        if model_a not in models_present or model_b not in models_present:
+            raise ValueError(f"--compare-pair model not found in predictions: {model_a}:{model_b}")
+        conds = sorted({r["condition"] for r in rows if r["model"] in (model_a, model_b)})
+        for condition in conds:
+            batch_a = [r for r in rows if r["model"] == model_a and r["condition"] == condition]
+            batch_b = [r for r in rows if r["model"] == model_b and r["condition"] == condition]
+            pri_a, grp_a = _build_condition_groups(batch_a)
+            pri_b, grp_b = _build_condition_groups(batch_b)
+            map_b = {(g, v): sel for g, v, sel in grp_b}
+
+            for group, value, sel_a in grp_a:
+                if group not in allowed_groups or (group, value) not in map_b:
+                    continue
+                sel_b = map_b[(group, value)]
+                fg_a = [r for r in sel_a if r["label"]]
+                fg_b = [r for r in sel_b if r["label"]]
+                loc_a = [r for r in fg_a if r["pixel_f1"] is not None]
+                loc_b = [r for r in fg_b if r["pixel_f1"] is not None]
+                ct_a = _deduplicate(_select_controls_for_group(group, value, sel_a, fg_a, pri_a, allow_unbound_controls))
+                ct_b = _deduplicate(_select_controls_for_group(group, value, sel_b, fg_b, pri_b, allow_unbound_controls))
+
+                m_a = _group_metrics(fg_a, loc_a, ct_a, image_threshold)
+                m_b = _group_metrics(fg_b, loc_b, ct_b, image_threshold)
+
+                row_out = {
+                    "pair": f"{model_a}_minus_{model_b}",
+                    "model_a": model_a,
+                    "model_b": model_b,
+                    "condition": condition,
+                    "group": group,
+                    "value": value,
+                    "n_source_receipts": len({r["source_id"].casefold() for r in (fg_a + ct_a)}),
+                }
+                metrics = ("pixel_f1", "image_auc", "image_pr_auc", "image_recall", "image_fpr")
+                for m in metrics:
+                    row_out[f"delta_{m}"] = (
+                        (m_a[m] - m_b[m]) if (m_a[m] is not None and m_b[m] is not None) else None
+                    )
+
+                if bootstrap_iters > 0 and rng is not None:
+                    def _by_src(items):
+                        d = defaultdict(list)
+                        for x in items:
+                            d[x["source_id"].casefold()].append(x)
+                        return d
+
+                    a_fg_s, a_lc_s, a_ct_s = _by_src(fg_a), _by_src(loc_a), _by_src(ct_a)
+                    b_fg_s, b_lc_s, b_ct_s = _by_src(fg_b), _by_src(loc_b), _by_src(ct_b)
+                    sources = sorted(set(a_fg_s) | set(a_ct_s) | set(b_fg_s) | set(b_ct_s))
+                    n_src = len(sources)
+                    deltas = {m: [] for m in metrics}
+                    if n_src > 0:
+                        for _ in range(bootstrap_iters):
+                            picked = [sources[int(i)] for i in rng.integers(0, n_src, size=n_src)]
+                            ba_fg, ba_lc, ba_ct = [], [], []
+                            bb_fg, bb_lc, bb_ct = [], [], []
+                            for s in picked:
+                                ba_fg.extend(a_fg_s.get(s, ()))
+                                ba_lc.extend(a_lc_s.get(s, ()))
+                                ba_ct.extend(a_ct_s.get(s, ()))
+                                bb_fg.extend(b_fg_s.get(s, ()))
+                                bb_lc.extend(b_lc_s.get(s, ()))
+                                bb_ct.extend(b_ct_s.get(s, ()))
+                            ma_i = _group_metrics(ba_fg, ba_lc, ba_ct, image_threshold)
+                            mb_i = _group_metrics(bb_fg, bb_lc, bb_ct, image_threshold)
+                            for m in metrics:
+                                if ma_i[m] is not None and mb_i[m] is not None:
+                                    deltas[m].append(ma_i[m] - mb_i[m])
+                    for m in metrics:
+                        vals = deltas[m]
+                        if len(vals) >= 2:
+                            lo, hi = np.percentile(vals, [2.5, 97.5])
+                            row_out[f"delta_{m}_ci_low"] = float(lo)
+                            row_out[f"delta_{m}_ci_high"] = float(hi)
+                        else:
+                            row_out[f"delta_{m}_ci_low"] = None
+                            row_out[f"delta_{m}_ci_high"] = None
                 output.append(row_out)
     return output
 
@@ -457,6 +631,12 @@ def main():
         help="Clustered bootstrap replicates by source_id for 95%% CIs (0 disables)",
     )
     parser.add_argument("--bootstrap-seed", type=int, default=42)
+    parser.add_argument(
+        "--compare-pair",
+        action="append",
+        default=[],
+        help="MODEL_A:MODEL_B paired difference (A - B); repeat for multiple pairs",
+    )
     args = parser.parse_args()
     if args.out.exists():
         parser.error("Output directory must be new")
@@ -491,11 +671,34 @@ def main():
             bootstrap_iters=args.bootstrap_ci,
             bootstrap_seed=args.bootstrap_seed,
         )
+        pairs = []
+        for pspec in args.compare_pair:
+            if ":" not in pspec:
+                raise ValueError("--compare-pair must use MODEL_A:MODEL_B")
+            ma, mb = pspec.split(":", 1)
+            if not ma or not mb or ma == mb:
+                raise ValueError(f"Invalid --compare-pair: {pspec}")
+            pairs.append((ma, mb))
+        paired_diffs = (
+            summarize_paired_diffs(
+                rows,
+                pairs,
+                args.image_threshold,
+                allow_unbound_controls=args.allow_unbound_controls,
+                bootstrap_iters=args.bootstrap_ci,
+                bootstrap_seed=args.bootstrap_seed,
+            )
+            if pairs
+            else []
+        )
     except (OSError, ValueError, KeyError, csv.Error) as error:
         parser.error(str(error))
 
     args.out.mkdir(parents=True)
-    for name, data in (("per_image.csv", rows), ("summary.csv", summaries)):
+    outputs = [("per_image.csv", rows), ("summary.csv", summaries)]
+    if paired_diffs:
+        outputs.append(("paired_diffs.csv", paired_diffs))
+    for name, data in outputs:
         with (args.out / name).open("w", newline="", encoding="utf-8") as stream:
             writer = csv.DictWriter(stream, fieldnames=list(data[0]))
             writer.writeheader()
@@ -515,6 +718,7 @@ def main():
         allow_unbound_controls=bool(args.allow_unbound_controls),
         bootstrap_ci=int(args.bootstrap_ci),
         bootstrap_seed=int(args.bootstrap_seed),
+        compare_pairs=[f"{a}:{b}" for a, b in pairs],
         threshold_selection="explicit; select on validation, not test",
         clean_control_identity="source_id + control_id within condition",
         python_version=platform.python_version(),

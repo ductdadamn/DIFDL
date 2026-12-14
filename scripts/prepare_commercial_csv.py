@@ -74,15 +74,26 @@ def _load_qa_flags(data_synth: Path) -> dict[str, str]:
     return flags
 
 
-def _resolve_ocr(ocr_root: Path | None, stem: str) -> Path | None:
+def _resolve_ocr(ocr_root: Path | None, stem: str, subdir: str = "images") -> Path | None:
     if ocr_root is None:
         return None
     ocr_root = ocr_root.resolve()
-    for cand in (
-        ocr_root / "commercial" / f"{stem}.png",
-        ocr_root / "commercial" / "test" / f"{stem}.png",
-        ocr_root / f"{stem}.png",
-    ):
+    if subdir == "pristine":
+        cands = (
+            ocr_root / "commercial" / "pristine" / f"{stem}.png",
+            ocr_root / "commercial" / "test" / "pristine" / f"{stem}.png",
+            ocr_root / "commercial" / f"ctrl_{stem}.png",
+            ocr_root / "commercial" / "test" / f"ctrl_{stem}.png",
+        )
+    else:
+        cands = (
+            ocr_root / "commercial" / "images" / f"{stem}.png",
+            ocr_root / "commercial" / "test" / "images" / f"{stem}.png",
+            ocr_root / "commercial" / f"{stem}.png",
+            ocr_root / "commercial" / "test" / f"{stem}.png",
+            ocr_root / f"{stem}.png",
+        )
+    for cand in cands:
         if cand.is_file():
             return cand
     return None
@@ -158,7 +169,7 @@ def build_commercial_csv(
                     "control_for": "",
                     "control_id": f"original:comm_passthrough:{cid}",
                     "control_population": "unspecified",
-                    "ocr": _relpath(_resolve_ocr(ocr_root, cid), out_dir),
+                    "ocr": _relpath(_resolve_ocr(ocr_root, cid, subdir="pristine"), out_dir),
                     "qa_flag": "ai_passthrough_control",
                 }
             )
@@ -210,7 +221,7 @@ def build_commercial_csv(
                 "control_for": cid,
                 "control_id": f"original:{ctrl_id_prefix}:{cid}",
                 "control_population": ctrl_pop,
-                "ocr": _relpath(_resolve_ocr(ocr_root, f"ctrl_{cid}") or _resolve_ocr(ocr_root, cid), out_dir),
+                "ocr": _relpath(_resolve_ocr(ocr_root, cid, subdir="pristine"), out_dir),
                 "qa_flag": "",
             }
         )
