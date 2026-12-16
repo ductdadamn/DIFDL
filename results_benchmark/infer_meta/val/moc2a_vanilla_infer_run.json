@@ -1,0 +1,43 @@
+{
+  "status": "complete",
+  "model_type": "bgsrm",
+  "model_meta": {
+    "arch": "ADCDNetWithBGSRM",
+    "srm_mode": "vanilla",
+    "srm_trunc": 3.0,
+    "srm_win": 9,
+    "srm_hidden": 16,
+    "srm_sat_guard": false,
+    "srm_sat_low": 1.0,
+    "srm_sat_high": 254.5,
+    "ckpt_epoch": 25,
+    "ckpt_best_f1": 0.9249004543528837,
+    "docres_preloaded": true
+  },
+  "ckpt": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\pth\\vanilla.pth",
+  "ckpt_sha256": "3f2e363a0692cf2fb94f54cf435796de1858da481bab4bc79395825e8459b250",
+  "manifest": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\manifests\\difdl_val_1e73038_official.csv",
+  "manifest_sha256": "ffb67cc6aac09718afcadb5b5c5b545040cfc2394516b90fb5ba0b5e46605750",
+  "code_revision": "1e730385bf3ad69bae705c69b90173bcba0aee63",
+  "split": "val",
+  "conditions": "ALL",
+  "datasets": "ALL",
+  "max_size": 512,
+  "dct_mode_requested": "native_jpeg",
+  "ocr_mode_requested": "manifest",
+  "device": "cuda",
+  "amp_fp16": true,
+  "n_records": 1014,
+  "python_version": "3.12.14",
+  "torch_version": "2.3.0+cu121",
+  "dct_sources_actual": {
+    "native_jpeg": 255,
+    "reencode_qf100": 759
+  },
+  "ocr_sources_actual": {
+    "manifest": 1014
+  },
+  "skipped_existing": 0,
+  "forensic_maps_exported": 0,
+  "elapsed_sec": 258.29
+}

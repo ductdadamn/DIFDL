@@ -1,0 +1,133 @@
+{
+  "protocol_version": "difdl-val-thresholds-v1",
+  "source_split": "val",
+  "validation_manifest": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\manifests\\difdl_val_1e73038_official.csv",
+  "validation_manifest_sha256": "ffb67cc6aac09718afcadb5b5c5b545040cfc2394516b90fb5ba0b5e46605750",
+  "validation_eval_dir": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\val_eval_top01",
+  "validation_per_image_sha256": "3536a7a1912209d548156c9eac83118a872999e73845821395f08f1384c9c3b4",
+  "validation_run_sha256": "a42eccf0b93c555bf1d5eedf9f9b159252ba203689f05df3bec7f55ef7d4e723",
+  "aggregation": "topk",
+  "top_percent": 0.1,
+  "target_fpr": 0.05,
+  "control_populations": [
+    "paired_crop",
+    "full_receipt"
+  ],
+  "selection_rule": "maximize validation recall subject to target FPR in each required control population; break ties with the higher threshold",
+  "thresholds": {
+    "adcdnet": 0.9189903661325404,
+    "dtd": 1.0,
+    "moc1": 0.9525129695355665,
+    "moc2a_vanilla": 0.9485264311725196,
+    "moc2b_bgsrm": 0.9516622643960293,
+    "moc2c_satguard_1_2545": 0.9534069233974123,
+    "moc2d_satguard_2_2530": 0.9547318254133594,
+    "trufor": 0.9991919026628646
+  },
+  "validation_diagnostics": {
+    "adcdnet": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 0.9189903661325404,
+      "validation_recall": 0.46306306306306305,
+      "validation_fpr": {
+        "paired_crop": 0.05,
+        "full_receipt": 0.006289308176100629
+      }
+    },
+    "dtd": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 1.0,
+      "validation_recall": 0.0,
+      "validation_fpr": {
+        "paired_crop": 0.0,
+        "full_receipt": 0.0
+      }
+    },
+    "moc1": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 0.9525129695355665,
+      "validation_recall": 0.9801801801801802,
+      "validation_fpr": {
+        "paired_crop": 0.05,
+        "full_receipt": 0.0
+      }
+    },
+    "moc2a_vanilla": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 0.9485264311725196,
+      "validation_recall": 0.972972972972973,
+      "validation_fpr": {
+        "paired_crop": 0.05,
+        "full_receipt": 0.0
+      }
+    },
+    "moc2b_bgsrm": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 0.9516622643960293,
+      "validation_recall": 0.9675675675675676,
+      "validation_fpr": {
+        "paired_crop": 0.045,
+        "full_receipt": 0.0
+      }
+    },
+    "moc2c_satguard_1_2545": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 0.9534069233974123,
+      "validation_recall": 0.9567567567567568,
+      "validation_fpr": {
+        "paired_crop": 0.05,
+        "full_receipt": 0.0
+      }
+    },
+    "moc2d_satguard_2_2530": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 0.9547318254133594,
+      "validation_recall": 0.9513513513513514,
+      "validation_fpr": {
+        "paired_crop": 0.04,
+        "full_receipt": 0.0
+      }
+    },
+    "trufor": {
+      "n_forged": 555,
+      "n_controls": {
+        "paired_crop": 200,
+        "full_receipt": 159
+      },
+      "threshold": 0.9991919026628646,
+      "validation_recall": 0.021621621621621623,
+      "validation_fpr": {
+        "paired_crop": 0.05,
+        "full_receipt": 0.0
+      }
+    }
+  }
+}

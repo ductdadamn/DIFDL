@@ -1,0 +1,35 @@
+{
+  "status": "complete",
+  "model_type": "adcdnet",
+  "model_meta": {
+    "arch": "ADCDNet",
+    "ckpt_epoch": 23,
+    "ckpt_best_f1": 0.9241483037612017,
+    "docres_preloaded": true
+  },
+  "ckpt": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\moc1_finetune_6040_20261202\\exp_out\\moc1_finetune_6040\\ckpt\\best.pth",
+  "ckpt_sha256": "9d11fca7eb752a2600618b99d3064a7e8ec5dc0b98dd8e4972c1e9bf98d5a1ba",
+  "manifest": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\manifests\\commercial_test_v2.csv",
+  "manifest_sha256": "3d757195f24bb7ceb34ec7ecf8f8c55e72f43f3c21788ee4968d5285c1875db5",
+  "code_revision": "1e730385bf3ad69bae705c69b90173bcba0aee63",
+  "split": "test",
+  "conditions": "ALL",
+  "datasets": "ALL",
+  "max_size": 512,
+  "dct_mode_requested": "native_jpeg",
+  "ocr_mode_requested": "manifest",
+  "device": "cuda",
+  "amp_fp16": true,
+  "n_records": 63,
+  "python_version": "3.12.14",
+  "torch_version": "2.3.0+cu121",
+  "dct_sources_actual": {
+    "reencode_qf100": 63
+  },
+  "ocr_sources_actual": {
+    "manifest": 63
+  },
+  "skipped_existing": 0,
+  "forensic_maps_exported": 0,
+  "elapsed_sec": 16.67
+}

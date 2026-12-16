@@ -1,0 +1,184 @@
+{
+  "source_eval": "c:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\val_eval_top01\\per_image.csv",
+  "aggregation": "topk",
+  "top_percent": 0.1,
+  "target_fpr": 0.05,
+  "models": {
+    "adcdnet": {
+      "tau_full": {
+        "threshold": 0.7698449589906989,
+        "val_recall": 0.7045045045045045,
+        "val_fpr": 0.0440251572327044,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.9189903661325404,
+        "val_recall": 0.46306306306306305,
+        "val_fpr": 0.05,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 0.9189903661325404,
+        "val_recall": 0.46306306306306305,
+        "val_fpr_full": 0.006289308176100629,
+        "val_fpr_crop": 0.05
+      }
+    },
+    "dtd": {
+      "tau_full": {
+        "threshold": 1.0,
+        "val_recall": 0.0,
+        "val_fpr": 0.0,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.8349060230382042,
+        "val_recall": 0.5513513513513514,
+        "val_fpr": 0.045,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 1.0,
+        "val_recall": 0.0,
+        "val_fpr_full": 0.0,
+        "val_fpr_crop": 0.0
+      }
+    },
+    "moc1": {
+      "tau_full": {
+        "threshold": 0.8482559867231565,
+        "val_recall": 0.9945945945945946,
+        "val_fpr": 0.0440251572327044,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.9525129695355665,
+        "val_recall": 0.9801801801801802,
+        "val_fpr": 0.05,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 0.9525129695355665,
+        "val_recall": 0.9801801801801802,
+        "val_fpr_full": 0.0,
+        "val_fpr_crop": 0.05
+      }
+    },
+    "moc2a_vanilla": {
+      "tau_full": {
+        "threshold": 0.8694805185604458,
+        "val_recall": 0.9927927927927928,
+        "val_fpr": 0.031446540880503145,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.9485264311725196,
+        "val_recall": 0.972972972972973,
+        "val_fpr": 0.05,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 0.9485264311725196,
+        "val_recall": 0.972972972972973,
+        "val_fpr_full": 0.0,
+        "val_fpr_crop": 0.05
+      }
+    },
+    "moc2b_bgsrm": {
+      "tau_full": {
+        "threshold": 0.8480425989219897,
+        "val_recall": 0.9945945945945946,
+        "val_fpr": 0.0440251572327044,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.9516622643960293,
+        "val_recall": 0.9675675675675676,
+        "val_fpr": 0.045,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 0.9516622643960293,
+        "val_recall": 0.9675675675675676,
+        "val_fpr_full": 0.0,
+        "val_fpr_crop": 0.045
+      }
+    },
+    "moc2c_satguard_1_2545": {
+      "tau_full": {
+        "threshold": 0.8570536798850665,
+        "val_recall": 0.9945945945945946,
+        "val_fpr": 0.025157232704402517,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.9534069233974123,
+        "val_recall": 0.9567567567567568,
+        "val_fpr": 0.05,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 0.9534069233974123,
+        "val_recall": 0.9567567567567568,
+        "val_fpr_full": 0.0,
+        "val_fpr_crop": 0.05
+      }
+    },
+    "moc2d_satguard_2_2530": {
+      "tau_full": {
+        "threshold": 0.8037577591014906,
+        "val_recall": 0.9963963963963964,
+        "val_fpr": 0.018867924528301886,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.9547318254133594,
+        "val_recall": 0.9513513513513514,
+        "val_fpr": 0.04,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 0.9547318254133594,
+        "val_recall": 0.9513513513513514,
+        "val_fpr_full": 0.0,
+        "val_fpr_crop": 0.04
+      }
+    },
+    "trufor": {
+      "tau_full": {
+        "threshold": 0.9380461550937406,
+        "val_recall": 0.6612612612612613,
+        "val_fpr": 0.0440251572327044,
+        "n_controls": 159,
+        "n_forged": 555
+      },
+      "tau_crop": {
+        "threshold": 0.9991919026628646,
+        "val_recall": 0.021621621621621623,
+        "val_fpr": 0.05,
+        "n_controls": 200,
+        "n_forged": 555
+      },
+      "tau_joint": {
+        "threshold": 0.9991919026628646,
+        "val_recall": 0.021621621621621623,
+        "val_fpr_full": 0.0,
+        "val_fpr_crop": 0.05
+      }
+    }
+  }
+}

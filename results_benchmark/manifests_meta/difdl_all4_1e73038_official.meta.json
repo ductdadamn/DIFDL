@@ -1,10 +1,10 @@
 {
-  "manifest_csv": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\manifests\\difdl_all4test_ocr_20261209_betatest.csv",
-  "manifest_sha256": "3c2f592b0d1098a018af6672ba7d5f72a720d118fc690440104af79ac1b78c95",
-  "release_root": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\difdl_all4test_ocr_20261209_betatest",
-  "release_json_sha256": null,
-  "stress_manifest_sha256": "5905ac145a2dd30bfc5e6c9616812936912f0da8d5900a66b0a30f63c48efd83",
-  "total_rows": 6585,
+  "manifest_csv": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\manifests\\difdl_all4_1e73038_official.csv",
+  "manifest_sha256": "b9c68a426a3b0a2aacf7a9a6c5212af448661212b8925cd2c833745ab5734558",
+  "release_root": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\downloads\\difdl-synth-v2\\dataset",
+  "release_json_sha256": "25e3441fa3981f29866ab34ffd9e0f8180e1ede27a63184791daf04de634b4e7",
+  "stress_manifest_sha256": "fa7218390cc395e3712c3d43a26c6e669b4c94e85322ec65ba636829689d320e",
+  "total_rows": 6618,
   "unique_source_ids": 198,
   "paired_control_ocr_canonicalization": {
     "groups": 1347,
@@ -21,9 +21,54 @@
       "split": "test",
       "subset": "commercial",
       "dataset": "commercial",
-      "op": "replacement",
+      "op": "fullpage_canva",
       "label": 1,
-      "rows": 30
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "commercial",
+      "dataset": "commercial",
+      "op": "fullpage_chatgpt",
+      "label": 1,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "commercial",
+      "dataset": "commercial",
+      "op": "fullpage_gemini",
+      "label": 1,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "commercial",
+      "dataset": "commercial",
+      "op": "local_canva",
+      "label": 1,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "commercial",
+      "dataset": "commercial",
+      "op": "local_chatgpt",
+      "label": 1,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "commercial",
+      "dataset": "commercial",
+      "op": "local_gemini",
+      "label": 1,
+      "rows": 5
     },
     {
       "condition": "original",
@@ -42,6 +87,69 @@
       "op": "replacement",
       "label": 0,
       "rows": 175
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "commercial",
+      "op": "fullpage_canva",
+      "label": 0,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "commercial",
+      "op": "fullpage_chatgpt",
+      "label": 0,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "commercial",
+      "op": "fullpage_gemini",
+      "label": 0,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "commercial",
+      "op": "fullpage_passthrough",
+      "label": 0,
+      "rows": 3
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "commercial",
+      "op": "local_canva",
+      "label": 0,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "commercial",
+      "op": "local_chatgpt",
+      "label": 0,
+      "rows": 5
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "commercial",
+      "op": "local_gemini",
+      "label": 0,
+      "rows": 5
     },
     {
       "condition": "original",

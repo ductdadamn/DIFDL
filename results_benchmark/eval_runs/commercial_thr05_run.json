@@ -1,0 +1,35 @@
+{
+  "protocol_version": "difdl-eval-v2",
+  "manifest": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\manifests\\commercial_test_v2.csv",
+  "manifest_sha256": "3d757195f24bb7ceb34ec7ecf8f8c55e72f43f3c21788ee4968d5285c1875db5",
+  "evaluator_sha256": "17058efea7f131daf99259c4ed527aea08985716e9d37d6181f75e7145030052",
+  "split": "test",
+  "predictions": {
+    "trufor": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\trufor",
+    "dtd": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\dtd",
+    "adcdnet": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\adcdnet",
+    "moc1": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\moc1",
+    "moc2a_vanilla": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\moc2a_vanilla",
+    "moc2b_bgsrm": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\moc2b_bgsrm",
+    "moc2c_satguard_1_2545": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\moc2c_satguard_1_2545",
+    "moc2d_satguard_2_2530": "D:\\DIFDL_results_zam\\fresh_rerun_1e73038_maps\\commercial_maps\\moc2d_satguard_2_2530"
+  },
+  "aggregation": "topk",
+  "top_percent": 0.1,
+  "pixel_threshold": 0.5,
+  "image_threshold": 0.5,
+  "allow_unbound_controls": false,
+  "bootstrap_ci": 1000,
+  "bootstrap_seed": 42,
+  "compare_pairs": [
+    "moc2b_bgsrm:moc1",
+    "moc2b_bgsrm:moc2a_vanilla",
+    "moc2c_satguard_1_2545:moc2b_bgsrm",
+    "moc2d_satguard_2_2530:moc2b_bgsrm"
+  ],
+  "threshold_selection": "explicit; select on validation, not test",
+  "clean_control_identity": "source_id + control_id within condition",
+  "python_version": "3.12.14",
+  "numpy_version": "1.26.4",
+  "sklearn_version": "1.9.1"
+}

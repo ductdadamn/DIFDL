@@ -1,0 +1,28 @@
+{
+  "status": "complete",
+  "model_type": "dtd",
+  "model_meta": {
+    "external_repo": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\third_party\\DocTamper"
+  },
+  "ckpt": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\weights\\DTD\\dtd_doctamper.pth",
+  "ckpt_sha256": "81291d19e0c92fd56a8e76f422114a9c6bc6f67f4ac03a0facc18a045894a8c1",
+  "manifest": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\manifests\\commercial_test_v2.csv",
+  "manifest_sha256": "3d757195f24bb7ceb34ec7ecf8f8c55e72f43f3c21788ee4968d5285c1875db5",
+  "code_revision": "1e730385bf3ad69bae705c69b90173bcba0aee63",
+  "split": "test",
+  "conditions": "ALL",
+  "datasets": "ALL",
+  "max_size": 512,
+  "dct_mode_requested": "native_jpeg",
+  "ocr_mode_requested": "auto",
+  "device": "cuda",
+  "amp_fp16": true,
+  "n_records": 63,
+  "python_version": "3.12.14",
+  "torch_version": "2.3.0+cu121",
+  "dct_sources_actual": {},
+  "ocr_sources_actual": {},
+  "skipped_existing": 0,
+  "forensic_maps_exported": 0,
+  "elapsed_sec": 8.75
+}

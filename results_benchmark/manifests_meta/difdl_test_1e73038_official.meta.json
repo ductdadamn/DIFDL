@@ -1,0 +1,380 @@
+{
+  "manifest_csv": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\results_zam\\fresh_rerun_1e73038\\manifests\\difdl_test_1e73038_official.csv",
+  "manifest_sha256": "504c3e07805f19c997265d5f801228c4c5f9817bf443a2a9d59c16433ec5a280",
+  "release_root": "C:\\Users\\ASUS\\Downloads\\benchmark for sth\\DIFDL\\downloads\\difdl-synth-v2\\dataset",
+  "release_json_sha256": "25e3441fa3981f29866ab34ffd9e0f8180e1ede27a63184791daf04de634b4e7",
+  "stress_manifest_sha256": "fa7218390cc395e3712c3d43a26c6e669b4c94e85322ec65ba636829689d320e",
+  "total_rows": 6555,
+  "unique_source_ids": 198,
+  "paired_control_ocr_canonicalization": {
+    "groups": 1347,
+    "aliases_rewritten": 1347
+  },
+  "skipped_missing": {
+    "textdiffuser/test": [
+      "td2_rep_test_X51008099088_03"
+    ]
+  },
+  "counts": [
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "anytext",
+      "op": "insertion",
+      "label": 0,
+      "rows": 75
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "anytext",
+      "op": "replacement",
+      "label": 0,
+      "rows": 175
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "findit2_clean",
+      "op": "unspecified",
+      "label": 0,
+      "rows": 183
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "lama",
+      "op": "removal",
+      "label": 0,
+      "rows": 200
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "sd15",
+      "op": "removal",
+      "label": 0,
+      "rows": 200
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "textdiffuser",
+      "op": "insertion",
+      "label": 0,
+      "rows": 75
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "textdiffuser",
+      "op": "replacement",
+      "label": 0,
+      "rows": 174
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "lama",
+      "op": "removal",
+      "label": 1,
+      "rows": 200
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "sd15",
+      "op": "removal",
+      "label": 1,
+      "rows": 200
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "tsroie",
+      "op": "replacement",
+      "label": 1,
+      "rows": 326
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "anytext",
+      "op": "insertion",
+      "label": 1,
+      "rows": 75
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "anytext",
+      "op": "replacement",
+      "label": 1,
+      "rows": 175
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "textdiffuser",
+      "op": "insertion",
+      "label": 1,
+      "rows": 75
+    },
+    {
+      "condition": "original",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "textdiffuser",
+      "op": "replacement",
+      "label": 1,
+      "rows": 174
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "anytext",
+      "op": "insertion",
+      "label": 0,
+      "rows": 75
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "anytext",
+      "op": "replacement",
+      "label": 0,
+      "rows": 175
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "lama",
+      "op": "removal",
+      "label": 0,
+      "rows": 200
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "sd15",
+      "op": "removal",
+      "label": 0,
+      "rows": 200
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "textdiffuser",
+      "op": "insertion",
+      "label": 0,
+      "rows": 75
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "textdiffuser",
+      "op": "replacement",
+      "label": 0,
+      "rows": 174
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "lama",
+      "op": "removal",
+      "label": 1,
+      "rows": 200
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "sd15",
+      "op": "removal",
+      "label": 1,
+      "rows": 200
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "tsroie",
+      "op": "replacement",
+      "label": 1,
+      "rows": 326
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "anytext",
+      "op": "insertion",
+      "label": 1,
+      "rows": 75
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "anytext",
+      "op": "replacement",
+      "label": 1,
+      "rows": 175
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "textdiffuser",
+      "op": "insertion",
+      "label": 1,
+      "rows": 75
+    },
+    {
+      "condition": "qf50",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "textdiffuser",
+      "op": "replacement",
+      "label": 1,
+      "rows": 174
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "anytext",
+      "op": "insertion",
+      "label": 0,
+      "rows": 75
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "anytext",
+      "op": "replacement",
+      "label": 0,
+      "rows": 175
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "lama",
+      "op": "removal",
+      "label": 0,
+      "rows": 200
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "sd15",
+      "op": "removal",
+      "label": 0,
+      "rows": 200
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "textdiffuser",
+      "op": "insertion",
+      "label": 0,
+      "rows": 75
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "pristine",
+      "dataset": "textdiffuser",
+      "op": "replacement",
+      "label": 0,
+      "rows": 174
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "lama",
+      "op": "removal",
+      "label": 1,
+      "rows": 200
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "sd15",
+      "op": "removal",
+      "label": 1,
+      "rows": 200
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "seen",
+      "dataset": "tsroie",
+      "op": "replacement",
+      "label": 1,
+      "rows": 326
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "anytext",
+      "op": "insertion",
+      "label": 1,
+      "rows": 75
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "anytext",
+      "op": "replacement",
+      "label": 1,
+      "rows": 175
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "textdiffuser",
+      "op": "insertion",
+      "label": 1,
+      "rows": 75
+    },
+    {
+      "condition": "qf70",
+      "split": "test",
+      "subset": "unseen",
+      "dataset": "textdiffuser",
+      "op": "replacement",
+      "label": 1,
+      "rows": 174
+    }
+  ]
+}
