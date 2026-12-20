@@ -8,7 +8,7 @@
   - `29/11/2026`: Báo cáo tiến độ 1 — **ĐÃ XONG Mốc 0** (`Mean Val F1 = 0.6130` trên `RTX 5060 Ti 16GB`), EDA, dữ liệu đa Generator & bảng Zero-shot.
   - `06/12/2026`: Mốc 1 (Data Adaptation Baseline — Đa Generator 60/40 + vá `LovaszLoss`) — **ĐÃ XONG (`02/12`)** (`Receipt Mean Val F1 = 0.9241 @ Ep 23`: `T-SROIE 0.8832`, `LaMa 0.9362`, `SD-1.5 0.9531`, `DocTamper Retention 0.7694`, lưu tại `results_moc1/`).
   - `13/12/2026`: Mốc 2 (`ADCDNetWithBGSRM` + Ablation `Vanilla SRM` vs `BG-SRM` & `Saturation Guard` + đánh giá đủ 4 tập Test) — **ĐÃ HOÀN TẤT TOÀN BỘ (`16/12` — `1e73038`)**: Train 4 bản (`BG-SRM v1` Val `0.9257`, `Sat 1/254.5` `0.9252`) & Benchmark chính thức 8 mô hình trên đủ 4 tập Test + Val calibration (`top-0.1%`, `FPR ≤ 5%`) + `1.000` bootstrap CI tại `results_benchmark/`: **`Mốc 2c SatGuard [1.0, 254.5]`** đứng #1 toàn diện (`T-SROIE 0.8798`, `AnyText 0.8705`, `TD-2 0.8107`, `Commercial v2 0.6573`, `QF70 0.8292/0.7118`, `FPR-183 @ τ_full = 0.0164`, Recall `0.9729`), còn **`Mốc 2b BG-SRM v1`** cắt `FPR-183` có ý nghĩa thống kê (`-15.3%` vs Mốc 1, `-10.4%` vs Vanilla) và thắng `QF50` (`+0.0040/+0.0034`).
-  - `20/12/2026`: **Code & Experiment Freeze** (`v1.0-freeze`).
+  - `20/12/2026`: **Code & Experiment Freeze (`v1.0-freeze`)** — **ĐÃ ĐẠT (`20/12`)**: đã tích hợp benchmark 8 model (`1e73038`, `results_benchmark/`), đối chứng độc lập `MEF-Net` (`75cb99b`, `results_mef/final/`), và đồng bộ toàn bộ docs (`README.md`, `MASTER_PLAN.md`, `TIEN_DO_CONG_VIEC.csv`, `docs/TEAM_NOTES.md`).
   - `12/01/2027`: Nộp báo cáo chính thức.
 
 ---
@@ -19,7 +19,7 @@
   - Nhánh `FindItAgain!` (ICDAR'23) thiên về kiểm tra logic OCR/toán học; chưa có mô hình Visual Forensics pretrained riêng cho hóa đơn mạnh hơn `ADCD-Net`.
 - **Cải tiến đề xuất (`BG-SRM` — Background-Guided Truncated SRM):**
   - Phân tách rõ 3 dải tần số: **Tần số thấp (`PPE` sẵn có)** đo màu nền/độ sáng vĩ mô; **Tần số khối `8×8` (`FPH` DCT)** bắt lệch lưới JPEG; **Tần số cao (`BG-SRM`)** bắt *over-smoothing* hoặc *VAE/upsampling artifacts* của hạt nhiễu giấy in nhiệt.
-  - **Chứng minh KHÔNG PHẢI Edge Detection bằng 2 cơ chế:** (1) **Truncation/Clamping `[-3, +3]`** cắt bão hòa mép chữ đen–trắng (`0 → 255`), và (2) **Đối chiếu phương sai nhiễu nền giấy thật (`ocr_mask == 0`)** đo độ lệch nhiễu cục bộ so với nền giấy chuẩn của chính tờ hóa đơn đó.
+  - **Hạn chế mạnh đáp ứng biên chữ (`BG-SRM` ≠ *naive* Edge Detection) nhờ 2 cơ chế (+ `Saturation Guard`):** (1) **Truncation/Clamping `[-3, +3]`** cắt bão hòa mép chữ đen–trắng (`0 → 255`), và (2) **Đối chiếu độ phân tán cục bộ nền giấy thật (`ocr_mask == 0`)** $\tilde{v}_{\text{loc}} = \text{AvgPool}_{9\times 9}((r - \mu_{\text{loc}})^2)$ ở `float32` so với nền giấy chuẩn *(kèm `Saturation Guard [1.0, 254.5]` ở `Mốc 2c`; trung thực trong Limitations: cơ chế này hạn chế mạnh chứ không triệt tiêu tuyệt đối đáp ứng biên chữ)*.
   - Điều biến dư khởi tạo `0` vào `feat` trước `out_head`, bảo toàn `weights/ADCDNet.pth` và **toàn bộ 6 hàm loss gốc** trong `src/main.py` (kèm bản vá `LovaszLoss.movedim(1, -1)` cho cả Mốc 1 & Mốc 2).
 - **Các hướng ĐÃ LOẠI BỎ (không đưa lại vào phạm vi chính):**
   - Tự build & train từ đầu (*from scratch*) một model riêng cho hóa đơn trên 483 hóa đơn sạch (loại vì chắc chắn overfit, yếu hơn hẳn SOTA pretrained 120k ảnh và gây vỡ tiến độ `20/12`).
@@ -65,9 +65,9 @@ Toàn bộ dữ liệu hóa đơn chia tách tuyệt đối theo ID gốc của 
 ---
 
 ## 6. Phân công 7 Thành viên
-- **Squad 1 (Data/QA/Slide):** **Thiết** (split `T-SROIE`, script `LaMa` + `SD-1.5` + `AnyText`/`TextDiffuser`, JPEG stress), **Mỹ** (EDA, tạo ~25–30 mẫu **Commercial AI `GPT/Gemini/Canva`**, Visual QA, hình 300 DPI `PPE` vs `BG-SRM`, Slide Deck).
-- **Squad 2 (Model/Infra):** **Viết** *(người dùng — Leader/PM & chủ biên Báo cáo)*, **Quag** (`src/ds_hybrid.py`, nâng cấp **`BG-SRM`** đối chiếu `ocr_mask == 0` + grad checkpointing), **Zang** (quản trị Server `RTX 5060 Ti 16GB`, đã xong Mốc 0, chạy batch `AnyText`/`TextDiffuser`, `seg_char.py`, train Mốc 1/2/Ablation).
-- **Squad 3 (Eval/Học thuật):** **Zam** (Zero-shot `TruFor`/`DTD`/`ADCD-Net`, `eval_metrics.py` trên đủ 4 tập Test), **Kiều** (Cố vấn học thuật, **tại Pháp CET = UTC+1, chậm VN 6h** $\rightarrow$ gửi review trước `15:00 VN`; họp sync Thứ 4 & CN `20:30 VN = 14:30 CET`; lý thuyết Tần số cao/thấp, Generator Domain & Error Analysis Commercial AI).
+- **Squad 1 (Data/QA/Slide):** **Mỹ** (chủ trì sinh & phát hành `difdl-synth-v2` gồm `LaMa`/`SD-1.5`/`AnyText`/`TextDiffuser-2`/`T-SROIE`/JPEG stress, Visual QA, hình 300 DPI `PPE` vs `BG-SRM`, Slide Deck), **Thiết** (chủ trì **Test Set 4 `commercial-test-v2`** — 33 ca thật `ChatGPT/Gemini/Canva`, rà soát báo cáo).
+- **Squad 2 (Model/Infra):** **Viết** *(người dùng — Leader/PM, tiếp quản `ds_hybrid.py` & `BG-SRM` + `SatGuard`, chủ biên Báo cáo)*, **Quag** (audit độc lập, thực nghiệm đối chứng `MEF-Net` [`75cb99b`], viết nháp Ch.3), **Zang** (quản trị Server `RTX 5060 Ti 16GB`, trích `ocr_mask/`, hoàn tất train Mốc 0/1/2 — 6 run).
+- **Squad 3 (Eval/Học thuật):** **Zam** (benchmark chính thức 8 mô hình trên đủ 4 tập Test + Val calibration + `forensic_maps` [`1e73038`]), **Kiều** (Cố vấn học thuật, **tại Pháp CET = UTC+1, chậm VN 6h** $\rightarrow$ gửi review trước `15:00 VN`; họp sync Thứ 4 & CN `20:30 VN = 14:30 CET`; đã chốt Metrics Protocol `top-0.1%`, viết nháp Ch.2 & Error Analysis).
 
 ---
 

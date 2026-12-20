@@ -3,7 +3,7 @@
 **Đề tài:** *Document Image Forgery Detection and Localization: Benchmarking and Adapting SOTA Methods*  
 **Đối tượng thực hiện:** Nhóm 7 sinh viên năm cuối ngành Khoa học Dữ liệu (Data Science)  
 **Thời gian thực hiện:** 8 tuần (`16/11/2026` – `12/01/2027`)  
-**Trạng thái hiện tại (`29/11/2026`):** Đã **hoàn thành Mốc 0 (Sanity-check Reproduction)** đạt `Mean Val Pixel-F1 = 0.6130` trên Server mới **`RTX 5060 Ti (16GB VRAM) + 64GB RAM + 1TB SSD + Intel Core Ultra 7`**, đã **vá lỗi ngầm thứ 4 (`LovaszLoss.movedim`)** trong [src/loss/lovasz_loss.py](./src/loss/lovasz_loss.py), và khóa thiết kế **Hướng B (Phương án 3A+ — Đa Generator & Lý giải Tần số Cao/Thấp `BG-SRM`)**.  
+**Trạng thái hiện tại (`20/12/2026` — `v1.0-freeze`):** Đã **hoàn tất toàn bộ giai đoạn thực nghiệm** gồm: **Mốc 0** (`Mean Val F1 = 0.6130`), **Mốc 1** (`0.9241`), **4 run Mốc 2** (`BG-SRM v1 = 0.9257`, `SatGuard [1.0, 254.5] = 0.9252`), **Benchmark chính thức 8 mô hình trên đủ 4 tập Test (`1e73038`, `results_benchmark/`)** và **đối chứng độc lập `MEF-Net` (`75cb99b`, `results_mef/final/`)**. Đang chuyển sang giai đoạn hoàn thiện Báo cáo 5 chương, Slide Deck & Mock Defense (`21/12/2026 – 12/01/2027`).  
 **Triết lý thực hiện:** **100% miền Tài liệu & Hóa đơn (Document/Receipt) – Chống rò rỉ dữ liệu tuyệt đối – Lý giải xử lý tín hiệu chặt chẽ – Tránh ôm đồm mô hình từ đầu.** Giữ loại bỏ `OSTF_test` (ảnh cảnh tự nhiên/poster) khỏi Train & Test chính để bảo vệ nhánh nền giấy `PPE`.
 
 ---
@@ -33,10 +33,10 @@ Toàn bộ đồ án xoay quanh mạch kể chuyện nhất quán trên **đúng
 ### Các mốc thời gian cứng (Hard Deadlines)
 | Mốc thời gian | Sự kiện | Tiêu chí hoàn thành |
 | :--- | :--- | :--- |
-| **29/11/2026** | **Báo cáo tiến độ 1 với GVHD *(ĐÃ XONG Mốc 0)*** | **Mốc 0 hoàn tất** (`Mean Val F1: 0.2649 → 0.6130`), xong biểu đồ [moc0_curves_report.png](./reproduce_adcd/moc0_curves_report.png), nhận Server **`RTX 5060 Ti 16GB`**, hoàn thiện dữ liệu & bảng Zero-shot. |
-| **06/12/2026** | **Mốc An Toàn 1** | Xong Fine-tune `ADCD-Net` nguyên bản (+ vá `LovaszLoss`) trên Tập Train Đa Generator 60/40 (`RTX 5060 Ti 16GB`). |
-| **13/12/2026** | **Mốc Nâng Cao 2 & Ablation** | Xong `ADCDNetWithBGSRM` (+ ablation `Vanilla SRM` vs `BG-SRM`) & đánh giá đủ 4 tập Test. |
-| **20/12/2026** | **Code & Experiment Freeze** | Xong toàn bộ Ablation + phân tích Generator Training Domain, khóa code tag `v1.0-freeze`. |
+| **29/11/2026** | **Báo cáo tiến độ 1 *(ĐÃ HOÀN TẤT)*** | **Mốc 0 hoàn tất** (`Mean Val F1: 0.2649 → 0.6130`), xong biểu đồ [moc0_curves_report.png](./reproduce_adcd/moc0_curves_report.png), nhận Server **`RTX 5060 Ti 16GB`**, phát hành `difdl-synth-v2` (`30/11`). |
+| **06/12/2026** | **Mốc An Toàn 1 *(ĐÃ HOÀN TẤT `02/12`)*** | Xong Fine-tune `ADCD-Net` nguyên bản (+ vá `LovaszLoss`) trên tập 60/40 (`Ep 23: Receipt Mean Val F1 = 0.9241`, lưu tại [results_moc1/](./results_moc1/)). |
+| **13/12/2026** | **Mốc Nâng Cao 2 & Ablation *(ĐÃ HOÀN TẤT `16/12`)*** | Xong train 4 bản `Mốc 2` ([results_moc2/](./results_moc2/)) & benchmark chính thức **8 mô hình đủ 4 tập Test** (`1e73038`, [results_benchmark/](./results_benchmark/)). |
+| **20/12/2026** | **Code & Experiment Freeze *(ĐÃ ĐẠT `v1.0-freeze`)*** | Đã tích hợp đối chứng `MEF-Net` (`75cb99b`, [results_mef/final/](./results_mef/final/)), đồng bộ toàn bộ docs, sẵn sàng gắn tag `v1.0-freeze`. |
 | **21/12/2026 – 11/01/2027** | **Báo cáo, Slide & Mock Defense** | Hoàn tất Báo cáo 5 chương, duyệt GVHD, hoàn tất Slide Deck và 2 buổi bảo vệ thử cả 7 người. |
 | **12/01/2027** | **Nộp báo cáo chính thức** | Nộp bản PDF/in hoàn chỉnh và repository GitHub tag `v1.0-freeze`. |
 
@@ -94,11 +94,11 @@ Hạ tầng hiện có (cập nhật `29/11/2026`):
    - **40% `DocTamperV1-TrainingSet` (`~1.800` mẫu/epoch):** Replay buffer giữ vững kiến thức tài liệu tổng quát và lưới DCT.
 2. **Tập Validation (`~555` mẫu — Theo ID `findit2/val.txt`):**
    - `255` **`T-SROIE`** + `~200` **`LaMa-FindIt2`** + `~100` **`SD15-Inpaint-FindIt2`** (từ 159 hóa đơn sạch).
-3. **Bộ 4 Tập Test Chuẩn (`100%` từ ID `findit2/test.txt` — Tuyệt đối chưa thấy khi Train/Val):**
-   - **Test Set 1 — Seen AI (`~726` ảnh):** `326` `T-SROIE` + **`200` `LaMa` và `200` `SD-1.5 Removal` trên cùng 200 mảnh & mask** (đối chứng công bằng 1-1 giữa CNN Removal và Diffusion Removal).
-   - **Test Set 2 — Unseen Open-Source AI (`~400–450` ảnh):** `~250` **`AnyText-FindIt2`** (*Replacement + Insertion*) + `~150–200` **`TextDiffuser-FindIt2`** (*Replacement*), thực hiện trên mảnh `512×512` của 183 hóa đơn sạch `findit2/test`, **bắt buộc ghép biên mềm Gaussian 3px**: $I_{\text{out}} = M \odot I_{\text{AI}} + (1 - M) \odot I_{\text{orig}}$ để giữ nguyên độ nét các chữ không sửa xung quanh. *(Nếu `TextDiffuser` gặp hạn chế trên chữ in nhiệt siêu nhỏ, ghi nhận định lượng + chuyển phương án dự phòng `MOSTEL` và đưa phân tích vào Limitations).*
-   - **Test Set 3 — Pristine Control & JPEG Stress Test:** `183` ảnh sạch `findit2/test` (đo **Image-level FPR ($\downarrow$)**) + bản sao nén **JPEG `QF = 70` và `QF = 50`** của Test Set 1 & 2.
-   - **Test Set 4 — Commercial AI Wild Case Study (`~25–30` ảnh):** Hóa đơn `findit2/test` sửa qua `ChatGPT (gpt-image-1)` / `Gemini` / `Canva` (chia 2 nhánh nhỏ: *ghép vùng sửa cục bộ* để tính Pixel-F1 và *ảnh xuất nguyên trang* để kiểm tra Image-level Detection + phân tích giới hạn khi AI tái tạo toàn bộ nền giấy).
+3. **Bộ 4 Tập Test Chuẩn (`198` `source_id` thuộc `findit2/test` — không phát hiện trùng lặp với Train/Val):**
+   - **Test Set 1 — Seen AI (`726` ảnh):** `326` `T-SROIE` + **`200` `LaMa` và `200` `SD-1.5 Removal` trên cùng 200 mảnh & mask** (`strength=0.55`, feather vào trong GT; báo kèm `qa/sd15_ink.jsonl`).
+   - **Test Set 2 — Unseen Open-Source AI (`499` ảnh):** `250` **`AnyText-FindIt2`** (`175` Replacement + `75` Insertion) + `249` **`TextDiffuser-2`** (ghép cặp 1-1 với `AnyText`, `174` Replacement + `75` Insertion), **ghép biên mềm Gaussian 3px ra ngoài GT**. *(Ghi nhận `ocr` tỷ lệ viết đúng: TD-2 `69%` vs AnyText `41%` trong phân tích lỗi Ch.4).*
+   - **Test Set 3 — Pristine Control & JPEG Stress Test:** `183` ảnh sạch nguyên trang `findit2/test` (`FPR-183`, tách biệt hoàn toàn khỏi `paired_crop`) + bản sao nén **JPEG `QF = 70` và `QF = 50`** của Test Set 1 & 2 (`6.555` dòng Test 1–2–3 chính thức).
+   - **Test Set 4 — Commercial AI Wild Case Study (`commercial-test-v2`, `33` ca thật / `63` dòng đánh giá):** Hóa đơn `findit2/test` sửa qua `ChatGPT` / `Gemini` / `Canva` — tách rõ **`15` ca `local` (`5+5+5`, có mask + pristine)**, **`15` ca `fullpage` (`5+5+5`, `image_only`)**, và **`3` ca đối chứng `fullpage_passthrough` (`operation=none, label=0`)**.
 
 ---
 
@@ -124,35 +124,44 @@ flowchart LR
 2. **Dải Tần số Khối `8×8` (`FPH` DCT sẵn có):** Bắt **lệch lưới lượng tử JPEG kép**, nhưng suy yếu khi ảnh hóa đơn gốc (PNG) được AI sửa rồi mới nén 1 lần qua mạng xã hội.
 3. **Dải Tần số Cao (`BG-SRM` đề xuất — Tại sao KHÔNG PHẢI Edge Detection?):**
    - Nhắm vào **hạt nhiễu vi mô của giấy in nhiệt & cảm biến**. Vùng AI tạo thường bị **mượt bất thường (*over-smoothing*)** hoặc xuất hiện **nhiễu lưới giải mã (*VAE/upsampling artifacts*)**.
-   - Để tránh biến thành bộ dò biên chữ (*Edge Detection* bắt bước nhảy `0 → 255` của nét chữ), nhánh `BG-SRM` áp dụng **2 chốt chặn kỹ thuật**:
+   - Để **hạn chế mạnh** việc biến thành bộ dò biên chữ (*Edge Detection* bắt bước nhảy `0 → 255` của nét chữ), nhánh `BG-SRM` áp dụng **2 chốt chặn kỹ thuật** (kèm tùy chọn **Saturation Guard `[1.0, 254.5]`**):
      1. **Truncation / Clamping (`[-3, +3]`):** Cắt bão hòa các đáp ứng biên độ cực lớn tại cạnh chữ đen–trắng, chỉ giữ dao động biên độ nhỏ của nền giấy.
-     2. **Background-Guided Variance Normalization (`ocr_mask == 0`):** Dùng `ocr_mask` cô lập vùng nền giấy không chữ của chính tờ hóa đơn đó, đo mức **chênh lệch năng lượng nhiễu tần số cao cục bộ so với nền giấy thật** (tương tự cơ chế đối chiếu mẫu chuẩn của `PPE`, nhưng trên miền tần số cao).
-   - Toàn nhánh chỉ tăng rất nhẹ tham số (`~1k` params), điều biến dư khởi tạo `0` trước `out_head`, bảo toàn 100% `weights/ADCDNet.pth` và **6 hàm loss gốc** (kèm bản vá `movedim(1, -1)` trong [src/loss/lovasz_loss.py](./src/loss/lovasz_loss.py) cho cả Mốc 1 và Mốc 2).
+     2. **Background-Guided Dispersion Normalization (`ocr_mask == 0`):** Dùng `ocr_mask` cô lập vùng nền giấy không chữ của chính tờ hóa đơn đó, đo mức chênh lệch độ phân tán cục bộ $\tilde{v}_{\text{loc}} = \text{AvgPool}_{9\times 9}\big((r - \mu_{\text{loc}})^2\big)$ *(tính ở `float32`, luôn $\ge 0$)* so với nền giấy chuẩn bằng `log-ratio` kẹp `[-3, +3]`.
+   - Toàn nhánh chỉ tăng rất nhẹ tham số (`+993` params `vanilla` / `+1.425` params `bgsrm`), điều biến dư khởi tạo `0` trước `out_head`, bảo toàn 100% `weights/ADCDNet.pth` và **6 hàm loss gốc** (kèm bản vá `movedim(1, -1)` trong [src/loss/lovasz_loss.py](./src/loss/lovasz_loss.py) cho cả Mốc 1 và Mốc 2). *(Lưu ý trung thực cho Limitations: cơ chế này hạn chế chứ không triệt tiêu tuyệt đối đáp ứng biên chữ, và chênh lệch `+432 params` so với `Vanilla SRM`).*
 
-### 2. Ba Mốc Thực nghiệm & Ablation Công bằng
-1. **Mốc 0 — Sanity-check Reproduction *(ĐÃ HOÀN TẤT — [reproduce_adcd/](./reproduce_adcd/))***: Train `src/main.py` nguyên bản repo tác giả từ `weights/docres.pkl` trên **20% `DocTamperV1-TrainingSet` (`24.000` mẫu)** trong **20 epochs** (`RTX 5060 Ti 16GB`, `bs=8, accum=2`, `peak 6.66 GB`): `Mean Val Pixel-F1` tăng đều từ **`0.2649` (Ep 1) $\rightarrow$ `0.6130` (Ep 17) / `0.6109` (Ep 20)** (`TestingSet: 0.6586`, `FCD: 0.6208`, `SCD: 0.5877`); `loss_rec` giảm `71.3%`, `loss_norm` giảm `95.1%`.
-2. **Mốc 1 (Ablation Baseline) — Multi-Generator Data Adaptation (`06/12`):** Nạp `weights/ADCDNet.pth`, giữ nguyên kiến trúc gốc (+ vá `LovaszLoss.movedim`), Fine-tune trên Tập Train 60/40 (`T-SROIE + LaMa + SD-1.5 + DocTamperV1`, `min_qf=65`) trên **`RTX 5060 Ti 16GB`** (`~4.5–5.5h`).
-3. **Mốc 2 (Proposed & Ablation) — `ADCDNetWithBGSRM` (`13/12`):** Fine-tune trên **cùng dữ liệu, bản vá `LovaszLoss` và siêu tham số** như Mốc 1 (`lr=1e-5` backbone, `1e-4` nhánh `BG-SRM`). Chạy thêm **Ablation `Vanilla SRM` (`Mốc 2a`) vs. `BG-SRM` (`Mốc 2b`)** để chứng minh định lượng vai trò của đối chiếu nền giấy `ocr_mask == 0`.
+### 2. Ba Mốc Thực nghiệm & Ablation Công bằng *(ĐÃ HOÀN TẤT TOÀN BỘ)*
+1. **Mốc 0 — Sanity-check Reproduction *(ĐÃ HOÀN TẤT `29/11` — [reproduce_adcd/](./reproduce_adcd/))***: Train `src/main.py` nguyên bản từ `weights/docres.pkl` trên **20% `DocTamperV1-TrainingSet` (`24.000` mẫu)** trong **20 epochs** (`RTX 5060 Ti 16GB`, `bs=8, accum=2`, `peak 6.66 GB`): `Mean Val Pixel-F1: 0.2649 → 0.6130 (Ep 17) / 0.6109 (Ep 20)` (`TestingSet: 0.6586`, `FCD: 0.6208`, `SCD: 0.5877`).
+2. **Mốc 1 (Data Adaptation Baseline) *(ĐÃ HOÀN TẤT `02/12` — [results_moc1/](./results_moc1/))***: Fine-tune `ADCD-Net` nguyên bản (+ vá `LovaszLoss.movedim`) trên Tập Train 60/40 (`25 epochs`, `seed=42`, `~6h23m`): **Best Ep 23** đạt `Receipt Mean Val F1 = 0.9241` (`IoU = 0.8735`: `T-SROIE 0.8832`, `LaMa 0.9362`, `SD-1.5 0.9531`), giữ vững `DocTamper = 0.7694`.
+3. **Mốc 2 (Proposed & Ablation) — `ADCDNetWithBGSRM` *(ĐÃ HOÀN TẤT 4 RUN `05–09/12` — [results_moc2/](./results_moc2/))***: Cùng dữ liệu/siêu tham số với Mốc 1 (`srm_lr=1e-4`, `seed=42`, `~6.5h`/run):
+   - **`Mốc 2a Vanilla SRM`:** `0.9249` (`DT 0.7692`).
+   - **`Mốc 2b BG-SRM v1`:** **`0.9257`** (`IoU 0.8748`: `T-SROIE 0.8846`, `LaMa 0.9405`, `SD-1.5 0.9520`, `DT 0.7738`).
+   - **`Mốc 2c BG-SRM + SatGuard [1.0, 254.5]`:** `0.9252` (Best Ep 21, `T-SROIE 0.8868` peak, `LaMa 0.9397`, `DT 0.7690`) — **#1 trên toàn bộ Benchmark Test**.
+   - **`Mốc 2d BG-SRM + SatGuard [2.0, 253.0]`:** `0.9228` (`LaMa 0.9343` bị cắt ngưỡng `253`, giữ `DT 0.7762` peak).
 
 ---
 
 ## V. Thước đo, Bảng Kết quả & Trực quan hóa
 
-### 1. Thước đo Đánh giá
-1. **Localization (trên ảnh giả `forged == 1`):** **Pixel-level F1** và **IoU**.
-2. **Detection (toàn tập gồm ảnh giả + `183` ảnh sạch):** **Image-level ROC-AUC** (Max hoặc Top-$k\%$ pixel xác suất).
-3. **Độ sạch & Độ bền (Test Set 3):** **Image-level FPR ($\downarrow$)** trên 183 ảnh sạch và **Pixel-F1** ở **JPEG `QF = 70, 50`**.
+### 1. Thước đo Đánh giá (Protocol đã khóa tại `1e73038`)
+1. **Localization (trên ảnh giả có mask):** **Pixel-level F1**, **IoU**, và breakdown theo kích thước vùng giả (**`size_bin`**: `< 0.2%`, `0.2%–1%`, `≥ 1%`).
+2. **Detection (tách riêng `full_receipt` vs `paired_crop`):** Điểm ảnh **`top-0.1%`**, báo **ROC-AUC**, **PR-AUC**, **Image Recall (TPR)** kèm **FPR ($\downarrow$)** tại **2 ngưỡng Val khớp kích thước** (`FPR ≤ 5%`: $\tau_{\text{full}}$ trên `159` trang sạch `findit2/val`, $\tau_{\text{crop}}$ trên `200` cặp crop sạch Val).
+3. **Độ bền & Độ tin cậy thống kê:** Stress Test **JPEG `QF = 70, 50`**, **`1.000` source-clustered paired bootstrap 95% CIs** theo `198` `source_id` (`results_benchmark/paired_diffs*.csv`). *(Ghi chú: vì benchmark đã dùng để kiểm lỗi trong quá trình phát triển, không gọi là "untouched holdout").*
 
-### 2. Bảng Kết quả Trung tâm cho Báo cáo & Slide
+### 2. Bảng Kết quả Chính thức cho Báo cáo & Slide (`1e73038` + Đối chứng `MEF-Net` `75cb99b`)
 
-| Mô hình / Phiên bản | Seen: `T-SROIE` (326: F1/IoU) | Seen: `LaMa + SD-1.5` (400: F1/IoU) | **Unseen**: `AnyText` (250: F1/IoU) | **Unseen**: `TextDiffuser` (150–200: F1/IoU) | **Wild**: `GPT/Gemini` (25–30: AUC/F1) | 183 Ảnh sạch (FPR $\downarrow$) | Stress `QF=50` (F1) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1. TruFor** *(Zero-shot, ảnh tự nhiên)* | ... | ... | ... | ... | ... | ... | ... |
-| **2. DTD** *(Zero-shot, tài liệu)* | ... | ... | ... | ... | ... | ... | ... |
-| **3. ADCD-Net** *(Zero-shot `ADCDNet.pth`)* | ... | ... | ... | ... | ... | ... | ... |
-| **4. ADCD-Net + Đa Generator 60/40** *(Mốc 1)* | ... | ... | ... | ... | ... | ... | ... |
-| **5a. + `Vanilla SRM`** *(Ablation)* | ... | ... | ... | ... | ... | ... | ... |
-| **5b. + `BG-SRM` (Ours)** *(Mốc 2)* | **...** | **...** | **...** | **...** | **...** | **...** | **...** |
+| Mô hình / Phiên bản | Seen: `T-SROIE` (326, F1/IoU) | Seen: `LaMa+SD` (400, F1/IoU) | **Unseen**: `AnyText` (250, F1/IoU) | **Unseen**: `TD-2` (249, F1/IoU) | **Wild**: `Comm v2 Local` (15, F1) | `FPR-183` @ $\tau_{\text{full}}$ ↓ (Recall) | `QF70` S1P / Unseen (F1) | `QF50` S1P / Unseen (F1) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1. `TruFor`** *(ZS)* | 0.5170 / 0.4108 | 0.4840 / 0.3893 | 0.6841 / 0.5464 | 0.6936 / 0.5539 | 0.5394 | 0.0383 (0.7594) | 0.0972 / 0.1857 | 0.0850 / 0.1835 |
+| **2. `DTD`** *(ZS)* | 0.4946 / 0.4103 | 0.3704 / 0.3024 | 0.8136 / 0.7102 | 0.7228 / 0.6230 | 0.4914 | 0.0000* (0.0000*) | 0.0170 / 0.2875 | 0.0181 / 0.2535 |
+| **3. `ADCD-Net`** *(ZS)* | 0.6196 / 0.5276 | 0.1582 / 0.1252 | 0.6374 / 0.5566 | 0.4872 / 0.4111 | 0.5379 | 0.0273 (0.7187) | 0.0350 / 0.4172 | 0.0255 / 0.3804 |
+| **4. `Mốc 1`** *(Data Adapt 60/40)* | 0.8736 / 0.7957 | **0.9286 / 0.8826** | 0.8662 / 0.7782 | 0.8058 / 0.7237 | 0.6363 | 0.0219 (0.9729) | 0.8262 / 0.6979 | 0.7324 / 0.6143 |
+| **5a. `Mốc 2a`** *(`Vanilla SRM`)* | 0.8783 / 0.8010 | 0.9272 / 0.8809 | 0.8654 / 0.7781 | 0.8106 / 0.7300 | 0.6518 | 0.0219 (0.9673) | 0.8248 / 0.6991 | 0.7340 / 0.6172 |
+| **5b. `Mốc 2b`** *(`BG-SRM v1`)* | 0.8780 / 0.7999 | 0.9249 / 0.8783 | 0.8683 / 0.7841 | 0.8074 / 0.7271 | 0.6565 | 0.0219 (0.9689) | 0.8253 / 0.7039 | 0.7362 / 0.6213 |
+| **5c. `Mốc 2c` (Ours Best)** *(`SatGuard 1/254.5`)* | **0.8798 / 0.8034** | 0.9266 / 0.8803 | **0.8705 / 0.7855** | **0.8107 / 0.7308** | **0.6573** | **0.0164** (0.9729) | **0.8292 / 0.7118** | 0.7353 / **0.6254** |
+| **5d. `Mốc 2d`** *(`SatGuard 2/253.0`)* | 0.8735 / 0.7973 | 0.9257 / 0.8791 | 0.8649 / 0.7761 | 0.7984 / 0.7170 | 0.6417 | **0.0164** (**0.9753**) | 0.8219 / 0.6985 | **0.7400** / 0.6154 |
+| *Đối chứng `MEF-Net G0` (from scratch, train riêng)* | *0.8476* | *0.8979* | *0.6828* | *0.4695* | *0.2128* | *—* | *(avg 0.6433)* | *(avg 0.5816)* |
+
+*(Xem đầy đủ `Commercial Full-page (15+3)`, `size_bin`, `PR-AUC` và `paired_diffs` 95% CI tại [results_benchmark/README.md](./results_benchmark/README.md) và [results_mef/final/README.md](./results_mef/final/README.md). Lưu ý ở `thr=0.50`, `Mốc 2b` cắt `FPR-183` từ `0.4372` [`Mốc 1`] / `0.3880` [`Vanilla`] xuống `0.2842` có ý nghĩa thống kê, `Mốc 2d` xuống `0.2404`.)*
 
 ### 3. Trực quan hóa (Thay cho Web Demo)
 Xuất 6–8 bộ hình (300 DPI) theo mẫu [poc_out/vis_comparison.png](./poc_out/vis_comparison.png) và [moc0_curves_report.png](./reproduce_adcd/moc0_curves_report.png):
@@ -164,21 +173,13 @@ Xuất 6–8 bộ hình (300 DPI) theo mẫu [poc_out/vis_comparison.png](./poc_
 
 ## VI. Lộ trình 8 Tuần (`16/11/2026` – `12/01/2027`)
 
-- **Tuần 1 (`16/11 – 22/11/2026`) — Chốt Phương án, Env & Script Dữ liệu *(ĐÃ XONG)*:** PoC RTX 4060, sửa symlink `DocTamperV1` (120k LMDB), vá `src/ds.py`, tạo `AGENTS.md`.
-- **Tuần 2 (`23/11 – 29/11/2026`) — Reproduction (`Mốc 0`), Sinh Đa Generator & Zero-shot:**
-  - *Đã xong (`29/11`):* Zang hoàn tất **Mốc 0** trên Server mới **`RTX 5060 Ti 16GB`** (`Mean Val F1 = 0.6130`), xuất biểu đồ 300 DPI `moc0_curves_report.png`, phát hiện & vá lỗi `LovaszLoss`.
-  - *Squad 1, Zang & Zam:* Thiết hoàn thiện `LaMa` + `SD-1.5 Inpainting` (Removal paired trên Test & 5–10 mẫu thử viết chữ); Zang chạy `AnyText` (~250) & `TextDiffuser` (~150–200) + `seg_char.py` ngay trên Server `RTX 5060 Ti 16GB`; Mỹ làm Visual QA + `~25–30` mẫu **Commercial AI (`GPT/Gemini/Canva`)**; Thiết nén `QF 70, 50`; Zam chạy Zero-shot (**TruFor, DTD, ADCD-Net gốc**) trên 4 tập Test.
-- **Tuần 3 (`30/11 – 06/12/2026`) — Mốc An Toàn 1 (`Fine-tune Đa Generator 60/40`):**
-  - *Squad 2:* Quag xong `src/ds_hybrid.py` & tích hợp `BG-SRM` (`Truncation` + đối chiếu `ocr_mask == 0`); Zang chạy **Mốc 1** trên Server `RTX 5060 Ti 16GB` (`~4.5–5.5h`, kèm bản vá `LovaszLoss`).
-  - *Squad 3 & PM:* Zam chấm điểm Mốc 1; Viết dựng khung Báo cáo Chương 1.
-- **Tuần 4 (`07/12 – 13/12/2026`) — Mốc Nâng Cao 2 (`ADCDNetWithBGSRM`) & Ablation:**
-  - *Squad 2:* Zang train **Mốc 2a (`Vanilla SRM`)** và **Mốc 2b (`BG-SRM`)** trên Server `RTX 5060 Ti 16GB`.
-  - *Squad 3:* Zam chấm điểm đủ 4 tập Test, Stress Test `QF 70, 50` và tổng hợp bảng Ablation.
-- **Tuần 5 (`14/12 – 20/12/2026`) — Hình ảnh, Error Analysis & `Code Freeze`:**
-  - *Mỹ & Kiều:* Xuất hình 300 DPI (`PPE` vs `BG-SRM`, Heatmap, Generator Domain) & viết Error Analysis (Commercial AI tái tạo toàn ảnh, chữ quá nhỏ, `QF=50`).
-  - *Viết:* Rà khớp 100% số liệu, cập nhật `README.md` và **KHÓA CODE (`v1.0-freeze`) tối 20/12/2026**.
-- **Tuần 6 – Tuần 8 (`21/12/2026 – 12/01/2027`) — Viết Báo cáo Chính, Slide & Mock Defense:**
-  - *Tuần 6 (`21/12 – 27/12`):* Kiều giao Ch.2, Quag/Thiết giao Ch.3; **Viết** viết Ch.1, Ch.4, Ch.5 và biên tập toàn cuốn gửi GVHD `27/12`.
+- **Tuần 1 (`16/11 – 22/11/2026`) — Chốt Phương án, Env & Script Dữ liệu *(ĐÃ XONG)*.**
+- **Tuần 2 (`23/11 – 29/11/2026`) — Reproduction (`Mốc 0`) & Phát hành Dữ liệu *(ĐÃ XONG)*:** `Mốc 0` (`Mean Val F1 = 0.6130`), phát hành `difdl-synth-v2` (`30/11`, `19.326` file verified).
+- **Tuần 3 (`30/11 – 06/12/2026`) — Mốc An Toàn 1 *(ĐÃ XONG `02/12`)*:** `src/ds_hybrid.py` + `Mốc 1` (`Receipt Mean Val F1 = 0.9241 @ Ep 23`, `results_moc1/`).
+- **Tuần 4 (`07/12 – 13/12/2026`) — Mốc Nâng Cao 2 & Test Set 4 *(ĐÃ XONG `05–13/12`)*:** Train 4 bản `Mốc 2` (`results_moc2/`), `commercial-test-v2` (`33` ca thật), tích hợp pipeline benchmark & kiểm chứng bản beta 6 model.
+- **Tuần 5 (`14/12 – 20/12/2026`) — Benchmark Chính thức, `MEF-Net` & `Code Freeze` *(ĐÃ XONG `20/12`)*:** Vá `pristine/` OCR + `SatGuard` + `PR-AUC`/`size_bin`/`paired_diffs`, hoàn tất benchmark chính thức 8 mô hình (`1e73038`, `results_benchmark/`), kéo đối chứng `MEF-Net` (`75cb99b`, `results_mef/final/`), đồng bộ docs & khóa **`v1.0-freeze`**.
+- **Tuần 6 – Tuần 8 (`21/12/2026 – 12/01/2027`) — Viết Báo cáo Chính, Hình 300 DPI, Slide & Mock Defense:**
+  - *Tuần 6 (`21/12 – 27/12`):* Mỹ xuất bộ hình 300 DPI từ `forensic_maps`; Kiều giao Ch.2 + Error Analysis; Quag/Thiết giao Ch.3; **Viết** viết Ch.1, Ch.4, Ch.5 và biên tập toàn cuốn gửi GVHD `27/12`.
   - *Tuần 7 (`28/12 – 03/01`):* Mỹ hoàn tất Slide Deck (`03/01`); Viết chỉnh sửa theo góp ý GVHD.
   - *Tuần 8 (`04/01 – 11/01`):* **2 buổi Mock Defense** (`20:00 VN = 14:00 CET`), chốt PDF/in và **nộp ngày 12/01/2027**.
 
