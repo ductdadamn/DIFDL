@@ -126,7 +126,7 @@ flowchart LR
    - Nhắm vào **hạt nhiễu vi mô của giấy in nhiệt & cảm biến**. Vùng AI tạo thường bị **mượt bất thường (*over-smoothing*)** hoặc xuất hiện **nhiễu lưới giải mã (*VAE/upsampling artifacts*)**.
    - Để **hạn chế mạnh** việc biến thành bộ dò biên chữ (*Edge Detection* bắt bước nhảy `0 → 255` của nét chữ), nhánh `BG-SRM` áp dụng **2 chốt chặn kỹ thuật** (kèm tùy chọn **Saturation Guard `[1.0, 254.5]`**):
      1. **Truncation / Clamping (`[-3, +3]`):** Cắt bão hòa các đáp ứng biên độ cực lớn tại cạnh chữ đen–trắng, chỉ giữ dao động biên độ nhỏ của nền giấy.
-     2. **Background-Guided Dispersion Normalization (`ocr_mask == 0`):** Dùng `ocr_mask` cô lập vùng nền giấy không chữ của chính tờ hóa đơn đó, đo mức chênh lệch độ phân tán cục bộ $\tilde{v}_{\text{loc}} = \text{AvgPool}_{9\times 9}\big((r - \mu_{\text{loc}})^2\big)$ *(tính ở `float32`, luôn $\ge 0$)* so với nền giấy chuẩn bằng `log-ratio` kẹp `[-3, +3]`.
+     2. **Background-Guided Dispersion Normalization (`ocr_mask == 0`):** Dùng `ocr_mask` cô lập vùng nền giấy không chữ của chính tờ hóa đơn đó, đo mức chênh lệch độ phân tán cục bộ $\tilde{v}_{\text{loc}} = \text{AvgPool}_{9\times 9}\big((r - \mu_{\text{loc}})^2\big)$ *(tính ở `float32`, luôn ≥ 0)* so với nền giấy chuẩn bằng `log-ratio` kẹp `[-3, +3]`.
    - Toàn nhánh chỉ tăng rất nhẹ tham số (`+993` params `vanilla` / `+1.425` params `bgsrm`), điều biến dư khởi tạo `0` trước `out_head`, bảo toàn 100% `weights/ADCDNet.pth` và **6 hàm loss gốc** (kèm bản vá `movedim(1, -1)` trong [src/loss/lovasz_loss.py](./src/loss/lovasz_loss.py) cho cả Mốc 1 và Mốc 2). *(Lưu ý trung thực cho Limitations: cơ chế này hạn chế chứ không triệt tiêu tuyệt đối đáp ứng biên chữ, và chênh lệch `+432 params` so với `Vanilla SRM`).*
 
 ### 2. Ba Mốc Thực nghiệm & Ablation Công bằng *(ĐÃ HOÀN TẤT TOÀN BỘ)*
@@ -144,12 +144,12 @@ flowchart LR
 
 ### 1. Thước đo Đánh giá (Protocol đã khóa tại `1e73038`)
 1. **Localization (trên ảnh giả có mask):** **Pixel-level F1**, **IoU**, và breakdown theo kích thước vùng giả (**`size_bin`**: `< 0.2%`, `0.2%–1%`, `≥ 1%`).
-2. **Detection (tách riêng `full_receipt` vs `paired_crop`):** Điểm ảnh **`top-0.1%`**, báo **ROC-AUC**, **PR-AUC**, **Image Recall (TPR)** kèm **FPR ($\downarrow$)** tại **2 ngưỡng Val khớp kích thước** (`FPR ≤ 5%`: $\tau_{\text{full}}$ trên `159` trang sạch `findit2/val`, $\tau_{\text{crop}}$ trên `200` cặp crop sạch Val).
+2. **Detection (tách riêng `full_receipt` vs `paired_crop`):** Điểm ảnh **`top-0.1%`**, báo **ROC-AUC**, **PR-AUC**, **Image Recall (TPR)** kèm **FPR (↓)** tại **2 ngưỡng Val khớp kích thước** (`FPR ≤ 5%`: τ<sub>full</sub> trên `159` trang sạch `findit2/val`, τ<sub>crop</sub> trên `200` cặp crop sạch Val).
 3. **Độ bền & Độ tin cậy thống kê:** Stress Test **JPEG `QF = 70, 50`**, **`1.000` source-clustered paired bootstrap 95% CIs** theo `198` `source_id` (`results_benchmark/paired_diffs*.csv`). *(Ghi chú: vì benchmark đã dùng để kiểm lỗi trong quá trình phát triển, không gọi là "untouched holdout").*
 
 ### 2. Bảng Kết quả Chính thức cho Báo cáo & Slide (`1e73038` + Đối chứng `MEF-Net` `75cb99b`)
 
-| Mô hình / Phiên bản | Seen: `T-SROIE` (326, F1/IoU) | Seen: `LaMa+SD` (400, F1/IoU) | **Unseen**: `AnyText` (250, F1/IoU) | **Unseen**: `TD-2` (249, F1/IoU) | **Wild**: `Comm v2 Local` (15, F1) | `FPR-183` @ $\tau_{\text{full}}$ ↓ (Recall) | `QF70` S1P / Unseen (F1) | `QF50` S1P / Unseen (F1) |
+| Mô hình / Phiên bản | Seen: `T-SROIE` (326, F1/IoU) | Seen: `LaMa+SD` (400, F1/IoU) | **Unseen**: `AnyText` (250, F1/IoU) | **Unseen**: `TD-2` (249, F1/IoU) | **Wild**: `Comm v2 Local` (15, F1) | `FPR-183` @ τ<sub>full</sub> ↓ (Recall) | `QF70` S1P / Unseen (F1) | `QF50` S1P / Unseen (F1) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1. `TruFor`** *(ZS)* | 0.5170 / 0.4108 | 0.4840 / 0.3893 | 0.6841 / 0.5464 | 0.6936 / 0.5539 | 0.5394 | 0.0383 (0.7594) | 0.0972 / 0.1857 | 0.0850 / 0.1835 |
 | **2. `DTD`** *(ZS)* | 0.4946 / 0.4103 | 0.3704 / 0.3024 | 0.8136 / 0.7102 | 0.7228 / 0.6230 | 0.4914 | 0.0000* (0.0000*) | 0.0170 / 0.2875 | 0.0181 / 0.2535 |

@@ -78,9 +78,9 @@ group_def/
 
 ### 2.2. Benchmark Chính thức 8 Mô hình trên 4 Tập Test (`1e73038`, `top-0.1%`, `6.618` mẫu / `198` receipt nguồn)
 
-*Localization & Stress báo tại `pixel_thr = 0.50` (`results_benchmark/comparison_table.md`); Detection báo tại ngưỡng $\tau_{\text{full}}$ hiệu chỉnh trên `159` trang sạch `findit2/val` ở `FPR ≤ 5%` (`results_benchmark/per_model_val_calibrated_metrics.csv`). Đối chứng độc lập `MEF-Net` (`75cb99b`, **dữ liệu train riêng 3.498 ảnh**, 2-seed avg) tách rõ phía dưới.*
+*Localization & Stress báo tại `pixel_thr = 0.50` (`results_benchmark/comparison_table.md`); Detection báo tại ngưỡng τ<sub>full</sub> hiệu chỉnh trên `159` trang sạch `findit2/val` ở `FPR ≤ 5%` (`results_benchmark/per_model_val_calibrated_metrics.csv`). Đối chứng độc lập `MEF-Net` (`75cb99b`, **dữ liệu train riêng 3.498 ảnh**, 2-seed avg) tách rõ phía dưới.*
 
-| Mô hình | T-SROIE (326) | LaMa+SD (400) | AnyText (250) | TD-2 (249) | Comm v2 Local (15) | QF70 (S1P / Unseen) | QF50 (S1P / Unseen) | FPR-183 @ $\tau_{\text{full}}$ ↓ | All-4 Recall @ $\tau_{\text{full}}$ |
+| Mô hình | T-SROIE (326) | LaMa+SD (400) | AnyText (250) | TD-2 (249) | Comm v2 Local (15) | QF70 (S1P / Unseen) | QF50 (S1P / Unseen) | FPR-183 @ τ<sub>full</sub> ↓ | All-4 Recall @ τ<sub>full</sub> |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `TruFor` (ZS) | 0.5170 | 0.4840 | 0.6841 | 0.6936 | 0.5394 | 0.0972 / 0.1857 | 0.0850 / 0.1835 | 0.0383 | 0.7594 |
 | `DTD` (ZS) | 0.4946 | 0.3704 | 0.8136 | 0.7228 | 0.4914 | 0.0170 / 0.2875 | 0.0181 / 0.2535 | 0.0000* | 0.0000* |
@@ -92,7 +92,7 @@ group_def/
 | `Mốc 2d` (`SatGuard 2/253.0`) | 0.8735 | 0.9257 | 0.8649 | 0.7984 | 0.6417 | 0.8219 / 0.6985 | **0.7400** / 0.6154 | **0.0164** | **0.9753** |
 | *`MEF-Net G0` (from scratch, train riêng)* | *0.8476* | *0.8979* | *0.6828* | *0.4695* | *0.2128* | *(mean 0.6433)* | *(mean 0.5816)* | *—†* | *—†* |
 
-*\*`DTD` đạt `p95 = 1.0000` trên ảnh nguyên trang Val nên $\tau_{\text{full}}$ khóa về `1.0` (khi chấm ở $\tau_{\text{crop}} = 0.8349$, `DTD` đạt `All-4 Recall = 0.6996`, `Paired-Crop FPR = 0.0516`).*  
+*\*`DTD` đạt `p95 = 1.0000` trên ảnh nguyên trang Val nên τ<sub>full</sub> khóa về `1.0` (khi chấm ở τ<sub>crop</sub> = 0.8349, `DTD` đạt `All-4 Recall = 0.6996`, `Paired-Crop FPR = 0.0516`).*  
 *†`MEF-Net G0` là đối chứng độc lập (2-seed avg, `Original Mean F1 = 74.70%` vs `Mốc 2c = 87.64%`, `Δ = −12.94 pp`, `95% CI [−15.18, −10.83]`); xem thêm `results_mef/final/calibration.csv` (`seed43` bão hòa điểm trên ảnh nguyên trang).*
 
 **4 kết luận trọng tâm (khóa cho Báo cáo Chương 4–5):**
@@ -140,7 +140,7 @@ python3 scripts/eval_metrics.py --manifest <MANIFEST_CSV> --pred moc2c_satguard_
 | :--- | :--- | :--- |
 | **Squad 1 (Data, QA & Slide)** | **Mỹ**, **Thiết** | **Mỹ** chủ trì sinh & phát hành `difdl-synth-v2` (LaMa, SD-1.5, AnyText, TextDiffuser-2, T-SROIE, JPEG QF70/50), Visual QA, hình 300 DPI (`PPE` vs `BG-SRM`) & Slide Deck. **Thiết** chủ trì bộ Test Set 4 `commercial-test-v2` (33 ca thật ChatGPT/Gemini/Canva) & rà soát trình bày báo cáo. |
 | **Squad 2 (Model & Infra)** | **Viết** *(PM & Report Lead)*, **Quag**, **Zang** | **Viết** điều phối chung, tiếp quản `src/ds_hybrid.py`, thiết kế `BG-SRM` + `Saturation Guard`, tích hợp pipeline benchmark & chủ biên Báo cáo chính. **Zang** quản trị Server `RTX 5060 Ti 16GB`, trích `ocr_mask/` & hoàn tất train Mốc 0/1/2 (6 run). **Quag** thực hiện audit độc lập, chạy đối chứng `MEF-Net` (`75cb99b`) & viết nháp Ch.3. |
-| **Squad 3 (Benchmark & Academic)** | **Zam**, **Kiều** *(Pháp – Async)* | **Zam** xây dựng pipeline eval chuẩn hóa, hoàn tất benchmark chính thức 8 mô hình trên đủ 4 tập Test (`1e73038`) & xuất `forensic_maps` cho Mỹ. **Kiều** chốt Metrics Protocol (`top-0.1%` + $\tau_{\text{full}} / \tau_{\text{crop}}$ Val), viết nháp Ch.2 & Error Analysis. |
+| **Squad 3 (Benchmark & Academic)** | **Zam**, **Kiều** *(Pháp – Async)* | **Zam** xây dựng pipeline eval chuẩn hóa, hoàn tất benchmark chính thức 8 mô hình trên đủ 4 tập Test (`1e73038`) & xuất `forensic_maps` cho Mỹ. **Kiều** chốt Metrics Protocol (`top-0.1%` + τ<sub>full</sub> / τ<sub>crop</sub> Val), viết nháp Ch.2 & Error Analysis. |
 
 ### Quy ước Git
 1. Không chỉnh sửa thư mục tham chiếu gốc (`ADCD-Net/`, `findit2/`, `doctamper_root/archive/`, `T-SROIE_test/`, `OSTF_test/`).
