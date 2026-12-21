@@ -1,0 +1,9 @@
+{
+  "config": {
+    "protocol_sha": "6d1452a651bac453850499636dbeb413b884a6d34b96f33f332b3f5ae556a22c",
+    "checkpoint_sha": "139d46208ea1c4a34279f5c6db178b898b921bd749eee14091aa6cb00b5cf8ec",
+    "torch": "2.8.0+cu128"
+  },
+  "status": "complete",
+  "n_records": 11850
+}

@@ -1,0 +1,23 @@
+{
+  "config": {
+    "base_manifest_sha": "6036605e5bfabdf8f8f24d9daee5b1b8f06f2f148fee4a6dcadfdc32e480609b",
+    "base_inventory_sha": "6610cf203c75f4f224dcf5e1fe27490bca9aa25ba02b48c208c6d39495ce527e",
+    "runner_sha": "83ce8ee29db93ca12f4a28b8a573be195952fa7ca6ae5a4d50dbe6e9417c3eba",
+    "gate_sha": "2cfc353db8d0f65ce57f83a469889ac4844c330192d773376a0487846ba75b59",
+    "conditions": [
+      "clean",
+      "illumination_ood",
+      "color_ood",
+      "contrast_ood",
+      "combined_ood"
+    ],
+    "seed": 20261210
+  },
+  "manifest_sha": "268df6566193758693494f12ba9235cc575246e8570ee3c182455e1b24edbae0",
+  "inventory_sha": "d635f8ab851b8ae478b5a93f09bcc4b79b3e609283e0ffea01bf03dd2c29c72e",
+  "n_records": 11850,
+  "purpose": "held-out-source stress extension, not independent external dataset",
+  "dct": "reencode_qf100",
+  "ocr": "fallback_morph",
+  "seed_unit": "source_id"
+}
