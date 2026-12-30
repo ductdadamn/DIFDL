@@ -1,44 +1,72 @@
 % =============================================================================
-% frontmatter/titlepage.tex — Placeholder cover page
-% TODO (Cover Page Owner): Replace bracketed placeholders and add university
-% crest/borders as required by the department formatting guide.
-% No changes to main.tex are needed when updating this file.
+% frontmatter/titlepage.tex — USTH Group Project Report cover page
+% Uses only packages already loaded in preamble.tex (geometry, graphicx).
+% No changes to main.tex or preamble.tex are needed.
 % =============================================================================
+\newgeometry{margin=1.2cm}
 \begin{titlepage}
-  \centering
-  \vspace*{1.5cm}
+  \begingroup
+  \setlength{\fboxrule}{1.2pt}%
+  \setlength{\fboxsep}{0pt}%
+  \noindent\fbox{%
+    \begin{minipage}[c][\dimexpr\textheight-2\fboxrule\relax][s]{\dimexpr\textwidth-2\fboxrule\relax}
+      \centering
+      \vspace*{1.6cm}
 
-  {\large\textbf{[UNIVERSITY / INSTITUTION NAME]}\par}
-  \vspace{0.3cm}
-  {\normalsize [Faculty / Department Name]\par}
+      % --- University & Department header (Small Caps) ---
+      {\large\textsc{University of Science and Technology of Hanoi}\par}
+      \vspace{0.25cm}
+      {\normalsize\textsc{Department of Information and Communication Technology}\par}
 
-  \vspace{2.5cm}
-  \rule{\textwidth}{1.2pt}\par
-  \vspace{0.6cm}
-  {\large\scshape Final-Year Data Science Capstone Report\par}
-  \vspace{0.6cm}
-  {\LARGE\bfseries Document Image Forgery Detection and Localization:\\[0.3em]
-   Benchmarking and Adapting SOTA Methods\par}
-  \vspace{0.6cm}
-  \rule{\textwidth}{1.2pt}\par
+      \vspace{1.6cm}
 
-  \vspace{2.5cm}
-  {\large\textbf{Supervisor:}\\[0.3em]
-   [Supervisor Title and Full Name]\par}
+      % --- USTH Logo (loaded via \graphicspath{{figures/}}) ---
+      \includegraphics[width=0.46\textwidth]{logo_usth.png}\par
 
-  \vspace{1.8cm}
-  {\large\textbf{Project Team (DIFDL):}\\[0.6em]
-  \begin{tabular}{ll}
-    {[Student 1 Full Name]} & {[Student ID]} \\
-    {[Student 2 Full Name]} & {[Student ID]} \\
-    {[Student 3 Full Name]} & {[Student ID]} \\
-    {[Student 4 Full Name]} & {[Student ID]} \\
-    {[Student 5 Full Name]} & {[Student ID]} \\
-    {[Student 6 Full Name]} & {[Student ID]} \\
-    {[Student 7 Full Name]} & {[Student ID]} \\
-  \end{tabular}\par}
+      \vspace{1.8cm}
 
-  \vfill
-  {\normalsize [City, Country] --- January 2027\par}
-  \vspace{0.5cm}
+      % --- Report Type ---
+      {\large\bfseries GROUP PROJECT REPORT\par}
+
+      \vspace{1.6cm}
+
+      % --- Project Title ---
+      \parbox{0.86\textwidth}{\centering
+        {\LARGE\bfseries Document Image Forgery Detection and Localization:\\[0.3em]
+        Benchmarking and Adapting SOTA Methods\par}%
+      }
+
+      \vfill
+
+      % --- Supervisor & Group ---
+      {\large
+      \begin{tabular}{l@{\hspace{1.8em}}l}
+        \textbf{Supervisor} & Assoc. Prof. Tran Giang Son \\[0.4em]
+        \textbf{Group}      & 6 \\
+      \end{tabular}\par}
+
+      \vspace{1.2cm}
+
+      % --- Student List ---
+      {\large\itshape Students:\par}
+      \vspace{0.5cm}
+      \begin{tabular}{l@{\hspace{1.8em}}l}
+        Hoang Viet Duc            & ID 2411137 \\
+        Nguyen Dinh Giang         & ID 23BA14089 \\
+        Nguyen Minh Duc           & ID 2411148 \\
+        Luu Minh Quang            & ID 2410818 \\
+        Nguyen My                 & ID 2410678 \\
+        {[Student 6 Full Name]}   & {[ID]} \\
+        {[Student 7 Full Name]}   & {[ID]} \\
+      \end{tabular}\par
+
+      \vspace{1.5cm}
+
+      % --- Location & Year ---
+      {\normalsize HANOI, 2027\par}
+      \vspace*{1.2cm}
+    \end{minipage}%
+  }%
+  \endgroup
 \end{titlepage}
+\restoregeometry
