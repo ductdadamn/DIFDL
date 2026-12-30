@@ -1,39 +1,44 @@
 % =============================================================================
 % frontmatter/titlepage.tex — USTH Group Project Report cover page
-% Uses only packages already loaded in preamble.tex (geometry, graphicx).
+% Uses only packages already loaded in preamble.tex (geometry, setspace, graphicx).
 % No changes to main.tex or preamble.tex are needed.
 % =============================================================================
-\newgeometry{margin=1.2cm}
+\newgeometry{margin=1.2cm, noheadfoot}
 \begin{titlepage}
+  \thispagestyle{empty}
   \begingroup
+  \singlespacing
+  \setlength{\parindent}{0pt}%
   \setlength{\fboxrule}{1.2pt}%
   \setlength{\fboxsep}{0pt}%
+  \nointerlineskip
   \noindent\fbox{%
-    \begin{minipage}[c][\dimexpr\textheight-2\fboxrule\relax][s]{\dimexpr\textwidth-2\fboxrule\relax}
+    \begin{minipage}[t][\dimexpr\textheight-2\fboxrule-2\fboxsep-6pt\relax][s]{\dimexpr\textwidth-2\fboxrule-2\fboxsep\relax}
       \centering
-      \vspace*{1.6cm}
+      \vspace*{1.5cm}
 
       % --- University & Department header (Small Caps) ---
       {\large\textsc{University of Science and Technology of Hanoi}\par}
       \vspace{0.25cm}
       {\normalsize\textsc{Department of Information and Communication Technology}\par}
 
-      \vspace{1.6cm}
+      \vfill
 
       % --- USTH Logo (loaded via \graphicspath{{figures/}}) ---
-      \includegraphics[width=0.46\textwidth]{logo_usth.png}\par
+      \includegraphics[width=0.47\textwidth]{logo_usth.png}\par
 
-      \vspace{1.8cm}
+      \vfill
 
       % --- Report Type ---
       {\large\bfseries GROUP PROJECT REPORT\par}
 
-      \vspace{1.6cm}
+      \vspace{1.2cm}
 
       % --- Project Title ---
-      \parbox{0.86\textwidth}{\centering
-        {\LARGE\bfseries Document Image Forgery Detection and Localization:\\[0.3em]
-        Benchmarking and Adapting SOTA Methods\par}%
+      \parbox{0.94\textwidth}{\centering
+        {\fontsize{16.5}{20}\selectfont\bfseries Document Image Forgery Detection and Localization\par}
+        \vspace{0.45em}
+        {\large\itshape Benchmarking and Adapting SOTA Methods\par}%
       }
 
       \vfill
@@ -41,7 +46,7 @@
       % --- Supervisor & Group ---
       {\large
       \begin{tabular}{l@{\hspace{1.8em}}l}
-        \textbf{Supervisor} & Assoc. Prof. Tran Giang Son \\[0.4em]
+        \textbf{Supervisor} & Assoc. Prof. Tran Giang Son \\[0.35em]
         \textbf{Group}      & 6 \\
       \end{tabular}\par}
 
@@ -49,22 +54,22 @@
 
       % --- Student List ---
       {\large\itshape Students:\par}
-      \vspace{0.5cm}
+      \vspace{0.45cm}
       \begin{tabular}{l@{\hspace{1.8em}}l}
         Hoang Viet Duc            & ID 2411137 \\
         Nguyen Dinh Giang         & ID 23BA14089 \\
         Nguyen Minh Duc           & ID 2411148 \\
         Luu Minh Quang            & ID 2410818 \\
         Nguyen My                 & ID 2410678 \\
-        {[Student 6 Full Name]}   & {[ID]} \\
-        {[Student 7 Full Name]}   & {[ID]} \\
+        Kieu Minh Duc             & ID 2411138 \\
+        Nguyen Thiet              & ID 2410879 \\
       \end{tabular}\par
 
-      \vspace{1.5cm}
+      \vfill
 
       % --- Location & Year ---
       {\normalsize HANOI, 2027\par}
-      \vspace*{1.2cm}
+      \vspace*{1.1cm}
     \end{minipage}%
   }%
   \endgroup
