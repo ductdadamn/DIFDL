@@ -1,0 +1,22 @@
+% =============================================================================
+% sections/ch4_3_ablation_stress.tex — Section 4.3: Ablations & JPEG Stress
+% Owners: Viết & Zam
+% Sources: results_moc2/, results_benchmark/{paired_diffs*,comparison_table}.csv
+% =============================================================================
+\section{Ablation Study and JPEG Compression Stress Tests}
+\label{sec:exp_ablation_stress}
+
+\subsection{Validation Curves and Component Ablation}
+\label{sec:exp_ablation}
+\todo{Compare M1 (no SRM) vs.\ M2a (\vanillasrm, $+993$ params) vs.\ M2b (\bgsrm{} v1, $+1{,}425$ params) vs.\ M2c (\satguard{} $[1.0,254.5]$) vs.\ M2d (\satguard{} $[2.0,253.0]$). Report exact paired bootstrap 95\% CIs from \texttt{paired\_diffs.csv} and \texttt{paired\_diffs\_thr05.csv}: M2b vs.\ M1 (FPR-183@0.5 $-0.1530$, QF50 ALL F1 $+0.0040$), M2b vs.\ M2a (FPR-183@0.5 $-0.1038$, QF70 $+0.0037$, QF50 $+0.0034$), M2c vs.\ M2b (Orig ALL F1 $+0.0021$, QF70 F1 $+0.0039$, QF70 AUC $+0.0033$, QF50 AUC $+0.0048$), M2d trade-off (lowest FPR vs.\ $-0.0036$ Orig ALL F1). Reference \cref{fig:moc2_ablation}.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{moc2_ablation_report.png}
+  \caption{Milestone~2 validation ablation curves comparing \vanillasrm, \bgsrm{}~v1, and \satguard{} thresholds ($[1.0,254.5]$ and $[2.0,253.0]$).}
+  \label{fig:moc2_ablation}
+\end{figure}
+
+\subsection{JPEG Stress Testing \texorpdfstring{($\qf\,70$ and $\qf\,50$)}{(QF 70 and QF 50)}}
+\label{sec:exp_jpeg_stress}
+\todo{Report Seen1P, Unseen, and double-compressed \tsroie-2P separately as required by \texttt{docs/DATA\_SYNTH.md}. Highlight how zero-shot models collapse under single recompression ($\qf\,70$ Seen1P: $0.0170$--$0.0972$) while fine-tuned models retain $0.8219$--$0.8292$ at $\qf\,70$ and $0.7324$--$0.7400$ at $\qf\,50$.}

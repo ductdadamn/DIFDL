@@ -1,0 +1,24 @@
+% =============================================================================
+% sections/ch3_1_dataset.tex — Section 3.1: Multi-Generator Receipt Dataset
+% Owners: Mỹ (difdl-synth-v2, QA) & Thiết (commercial-test-v2)
+% Sources: docs/DATA_SYNTH.md, docs/DATASET_RELEASE.md,
+%          results_benchmark/test_set_metadata_summary.csv
+% =============================================================================
+\section{Multi-Generator Receipt Dataset and Split Protocol}
+\label{sec:method_dataset}
+
+\subsection{Source Corpora and Split Integrity}
+\label{sec:method_splits}
+\todo{Document \findit{} clean receipts ($483$/$159$/$183$, excluding corrupted \texttt{X51008114260.png} and deduplicating split conflicts such as \texttt{X51006619709} to the earliest split), \tsroie{} ($998$/$255$/$326$, JPEG QF95 4:2:0, 17 anti-aliased masks binarized at $>127$), and \doctamper{} replay buffer. State accurately: \emph{no \texttt{source\_id} overlap was detected across our split checks} (avoid absolute ``zero leakage'' claims and do not call the test set an ``untouched holdout'').}
+
+\subsection{Generator Zoo, Operations, and Blending Policy}
+\label{sec:method_generators}
+\todo{Detail \texttt{difdl-synth-v2} (19,326 SHA-256 verified files): \lama{} ($1000/200/200$), \sdonefive{} Removal ($500/100/200$, prefill + \texttt{strength=0.55}, inward feather, 1.5\% ink flags), paired \anytext{} (250: 175 replacement, 75 insertion) and \tdtwo{} (249 paired, outward 3px Gaussian blend, OCR exact-match 69.1\% vs.\ 40.8\%). Note the training-set generator--operation confounding honestly for Chapter~5.}
+
+\subsection{JPEG Stress Tests and Commercial AI Case Study}
+\label{sec:method_stress_commercial}
+\todo{Describe real JPEG $\qf\,70/50$ (4:2:0, pristine also compressed; note \tsroie{} undergoes double compression from QF95) and \texttt{commercial-test-v2} (33 real cases: 15 local $512\times 512$, 15 full-page, 3 passthrough \texttt{operation=none, label=0}).}
+
+\subsection{OCR Mask Generation and Isolation}
+\label{sec:method_ocr_masks}
+\todo{Describe PP-OCR \citep{du2020ppocr} masks ($100\%$ manifest coverage across all 24/24 official inference runs) and the critical fix ensuring all 2,712 \texttt{paired\_crop} evaluations read \texttt{pristine/} OCR masks rather than tampered \texttt{images/} OCR masks.}

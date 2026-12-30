@@ -1,0 +1,27 @@
+% =============================================================================
+% sections/ch1_introduction.tex — Chapter 1: Introduction
+% Owner: Viết (PM & Report Lead)
+% Sources: MASTER_PLAN.md, README.md, results_benchmark/README.md (1e73038)
+% =============================================================================
+\chapter{Introduction}
+\label{ch:introduction}
+
+\section{Motivation and Problem Context}
+\label{sec:intro_motivation}
+\todo{Introduce receipt image forgery in expense reimbursement, auditing, and KYC workflows. Contrast traditional copy-paste editing and OCR/arithmetic checks (such as \findit) with modern generative editing (GAN, FFC CNN, diffusion, and commercial tools like ChatGPT, Gemini, and Canva) that produce visually consistent text and lighting.}
+
+\section{Gap Between General Document SOTA and Receipt Forensics}
+\label{sec:intro_gap}
+\todo{Position \adcdnet{} \citep{wong2025adcd} accurately: top-1 across the 7-set Doc Protocol benchmark and on \tsroie{} ($0.623$), yet trailing \ffdn{} on in-domain \doctamper{} ($0.771$ vs.\ $0.813$). Explain why models trained on general documents miss receipt removal, unseen diffusion text editors, and recompressed images ($\qf\,70/50$).}
+
+\section{Project Scope and Objectives}
+\label{sec:intro_scope}
+\todo{State the 100\% document/receipt scope (explicitly excluding natural-scene OSTF from the main pipeline to protect \ppe), the fixed benchmark freeze at commit \texttt{1e73038}, and the decision not to train a receipt detector purely from scratch on 483 clean receipts.}
+
+\section{Main Contributions}
+\label{sec:intro_contributions}
+\todo{Summarize the three concrete contributions: (1) leak-audited multi-generator receipt benchmark (Seen, Unseen, JPEG stress, Commercial v2) plus resolution-matched validation calibration and source-clustered bootstrap CIs; (2) data adaptation of \adcdnet{} with four verified bug fixes including \texttt{LovaszLoss.movedim}; (3) lightweight \bgsrm{} + \satguard{} high-frequency branch ($+1{,}425$ params) with ablations and honest failure analysis.}
+
+\section{Report Organization}
+\label{sec:intro_org}
+\todo{Briefly outline Chapters~2--5 and the Appendix.}

@@ -1,0 +1,14 @@
+% =============================================================================
+% sections/ch4_5_mefnet_comparison.tex — Auxiliary comparison (~0.5–1 page ONLY)
+% Owners: Quag & Viết
+% Sources: results_mef/final/ (75cb99b) AND verify origin/Zang commit 711dd40
+%          (and newer 2eff0ba) before freezing exact V4 CNF numbers!
+% =============================================================================
+\section{Auxiliary Comparison: Receipt Specialist Without Forensic Pretraining}
+\label{sec:exp_mefnet}
+
+\todo{Keep this subsection brief (\textbf{0.5--1 page} at the end of Chapter~4) to answer: ``Why not build a receipt specialist to compare?'' Do \emph{not} dilute the main \adcdnet{} + \bgsrm{} narrative.
+
+\textbf{Terminology rule (supervisor feedback, Dec 21):} Describe \mefnet{} accurately as a \emph{receipt specialist using an ImageNet-pretrained \texttt{ConvNeXt-Tiny} backbone \citep{liu2022convnext} without \doctamper{} document-forensic pretraining}. Do \textbf{not} call it ``trained from scratch''.
+
+\textbf{Version check before finalizing:} The frozen \texttt{main} branch stores the 2-seed \mefnet{} G0/G5 run (\texttt{results\_mef/final/}, commit \texttt{75cb99b}: G0 Original Mean F1 $= 74.70\%$ vs.\ M2c $87.64\%$). If citing the newer \mefnet{} V4 CNF 3-seed run (\texttt{origin/Zang} commit \texttt{711dd40}: Original Mean F1 $= 80.91\%$, $\Delta = -6.73$~pp, 95\% CI $[-8.50,-4.97]$; \anytext{} $-14.81$~pp, \tdtwo{} $-24.69$~pp, Commercial Local $-30.73$~pp, $\qf\,70$ ALL $-13.20$~pp), first verify commit \texttt{711dd40} (and check whether \texttt{2eff0ba} superseded it) and explicitly state the provenance/seed count and separate training data.}

@@ -1,0 +1,22 @@
+% =============================================================================
+% sections/ch4_2_benchmark.tex — Section 4.2: Official 8-Model Benchmark
+% Owners: Viết & Zam
+% Sources: results_benchmark/{comparison_table*,per_model_val_calibrated_metrics,
+%          summary*,paired_diffs*,test_set_metadata_summary}.csv (COMMIT 1e73038 ONLY)
+% =============================================================================
+\section{Official Eight-Model Benchmark (Commit \texttt{1e73038})}
+\label{sec:exp_benchmark}
+
+\subsection{Main Localization and Val-Calibrated Detection Tables}
+\label{sec:exp_main_tables}
+\todo{Insert the exact 8-model tables from \texttt{results\_benchmark/comparison\_table.md} and \texttt{per\_model\_val\_calibrated\_metrics.csv} (never use beta 2026-12-12 numbers). Include the \texttt{DTD} note explaining why $\taufull = 1.0000$ yields $0.0000$ FPR and $0.0000$ recall (while at $\taucrop = 0.8349$, \dtd{} reaches $0.6996$ recall and $0.0516$ paired-crop FPR). Include \texttt{size\_bin} breakdown ($<0.2\%$, $0.2\%$--$1\%$, $\ge 1\%$).}
+
+\subsection{Explaining Why Zero-Shot Baselines Show \texorpdfstring{Unseen $>$ Seen}{Unseen > Seen}}
+\label{sec:exp_zs_inversion}
+\todo{REQUIRED (supervisor feedback, Dec 21): Explicitly analyze this apparent paradox:
+\begin{enumerate}
+  \item For all fine-tuned models (M1, M2a--M2d), \textbf{Seen $>$ Unseen} holds strictly (e.g., M2c: Seen $0.9056$ $>$ Unseen $0.8407$ $>$ Commercial Local $0.6573$; $\qf\,70$: $0.8377 > 0.7118$; $\qf\,50$: $0.7687 > 0.6254$).
+  \item The inversion occurs \emph{only} for the three zero-shot baselines (\trufor, \dtd, \adcdnet{} ZS) due to three measurable factors: (a) for zero-shot models, all five test subsets are unseen; (b) Seen includes 400 \emph{Removal} samples (\lama, \sdonefive), a severe blind spot for zero-shot detectors (\adcdnet{} ZS $0.1582$, \dtd{} $0.3704$), whereas Unseen (\anytext, \tdtwo) is 100\% \emph{Replacement + Insertion}; (c) \tsroie{} (JPEG QF95) has 36\% masks $<1\%$ area (28 samples $<0.2\%$, median $1.56\%$), whereas \anytext/\tdtwo{} are uncompressed PNGs with larger masks (median $1.79\%$--$2.77\%$, only $1/499$ sample $<0.2\%$).
+  \item Confirmatory evidence: once compressed to $\qf\,70$, all three zero-shot models revert to $\tsroie > \anytext > \tdtwo$.
+\end{enumerate}
+Verify every percentage against \texttt{results\_benchmark/test\_set\_metadata\_summary.csv} and \texttt{summary*.csv} before finalizing.}

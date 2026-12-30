@@ -1,0 +1,23 @@
+% =============================================================================
+% sections/ch2_background.tex — Chapter 2: Background and Related Work
+% Owner: Kiều (Academic Advisor)
+% Sources: ADCD-Net/README.md, MASTER_PLAN.md, src/model/srm.py
+% =============================================================================
+\chapter{Background and Related Work}
+\label{ch:background}
+
+\section{Visual Forensics vs.\ Logical and Arithmetic Verification}
+\label{sec:bg_visual_vs_logic}
+\todo{Distinguish pixel-level document forensics from OCR/arithmetic consistency checking (e.g., \findit{} \citep{vanderlinden2023finditagain}). Explain why a forger who edits both unit prices and totals can bypass arithmetic checks, motivating complementary visual/frequency cues.}
+
+\section{Three-Band Frequency Perspective for Receipt Images}
+\label{sec:bg_frequency_bands}
+\todo{Explain clearly: (1) low-frequency cues (\ppe{} for macro paper tone, illumination, shadows), (2) $8\times 8$ block DCT cues (\fph{} for double JPEG quantization), and (3) high-frequency residuals (SRM \citep{fridrich2012rich} for micro thermal-paper grain, over-smoothing, and VAE/upsampling artifacts). Address why naive high-pass filtering collapses into edge detection on high-contrast text.}
+
+\section{Generative Editing Architectures and Forensic Traces}
+\label{sec:bg_generators}
+\todo{Review the generator families studied and their original training domains: style-aware GAN (\tsroie/\,SRNet \citep{wu2019editing}), FFC CNN inpainting (\lama{} \citep{suvorov2022lama}, Places2), latent diffusion removal (\sdonefive{} \citep{rombach2022ldm}, LAION), diffusion text editors (\anytext{} \citep{tuo2024anytext}, AnyWord-3M; \tdtwo{} \citep{chen2024textdiffuser2}, MARIO-10M), and proprietary commercial multimodal editors (ChatGPT, Gemini, Canva).}
+
+\section{State-of-the-Art Document Forgery Localization Models}
+\label{sec:bg_sota}
+\todo{Review \trufor{} \citep{guillaro2023trufor}, \dtd{} \citep{qu2023towards}, \catnet{} \citep{kwon2022learning}, \ffdn, and \adcdnet{} \citep{wong2025adcd} (built on \docres{} \citep{zhang2024docres}). Include a concise comparison table noting backbone/frequency cues, Doc Protocol standing, and whether evaluated zero-shot or adapted in this report.}

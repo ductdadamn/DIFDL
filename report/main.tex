@@ -1,0 +1,75 @@
+% =============================================================================
+% main.tex — Master document for the DIFDL 5-chapter Capstone Report
+% Project: Document Image Forgery Detection and Localization:
+%          Benchmarking and Adapting SOTA Methods
+% Frozen code/data baseline: v1.0-freeze (official benchmark commit 1e73038)
+% =============================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+\input{preamble}
+
+\begin{document}
+
+% -----------------------------------------------------------------------------
+% Front Matter (Roman page numbering)
+% -----------------------------------------------------------------------------
+\pagenumbering{roman}
+
+\input{frontmatter/titlepage}
+
+\phantomsection
+\addcontentsline{toc}{chapter}{Acknowledgements}
+\input{frontmatter/acknowledgements}
+
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstract}
+\input{frontmatter/abstract}
+
+\clearpage
+\tableofcontents
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Figures}
+\listoffigures
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Tables}
+\listoftables
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Abbreviations and Notation}
+\input{frontmatter/acronyms}
+
+% -----------------------------------------------------------------------------
+% Main Matter (Arabic page numbering)
+% -----------------------------------------------------------------------------
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{sections/ch1_introduction}
+\input{sections/ch2_background}
+\input{sections/ch3_methodology}
+\input{sections/ch4_experiments}
+\input{sections/ch5_conclusion}
+
+% -----------------------------------------------------------------------------
+% Bibliography
+% -----------------------------------------------------------------------------
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{References}
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+% -----------------------------------------------------------------------------
+% Appendix
+% -----------------------------------------------------------------------------
+\clearpage
+\appendix
+\input{sections/appendix}
+
+\end{document}

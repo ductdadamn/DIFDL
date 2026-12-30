@@ -1,0 +1,21 @@
+% =============================================================================
+% sections/ch3_3_bgsrm.tex — Section 3.3: BG-SRM and Saturation Guard
+% Owners: Quag & Viết
+% Sources: src/model/srm.py, src/model/model.py, scripts/verify_bgsrm.py
+% =============================================================================
+\section{Background-Guided Truncated SRM (\bgsrm)}
+\label{sec:method_bgsrm}
+
+\subsection{Fixed SRM Extraction and Amplitude Truncation}
+\label{sec:method_srm_trunc}
+\todo{Write exact equations from \texttt{src/model/srm.py}: ImageNet denormalization to $[0,255]$ luminance ($0.299R+0.587G+0.114B$), convolution with the three fixed $5\times 5$ SRM kernels ($f_1/4$, $f_2/12$, $f_3/2$), and clamping to $[-3,+3]$ to obtain truncated residual $r$. State accurately that truncation plus background referencing \emph{strongly suppresses} (rather than completely eliminates) text-edge responses.}
+
+\subsection{Background-Guided Local Dispersion Normalization}
+\label{sec:method_bgsrm_disp}
+\todo{Present the exact \texttt{float32} formulation implemented in \texttt{src/model/srm.py}:
+$\muloc = \mathrm{AvgPool}_{9\times 9}(r)$ and $\vloc = \mathrm{AvgPool}_{9\times 9}\big((r - \muloc)^2\big)$.
+Do \emph{not} call this ``conventional local variance'' (avoiding ambiguity with $\mathbb{E}[r^2]-\mathbb{E}[r]^2$ or Bessel-corrected variance). Describe pure-paper mask construction ($\ocrmask = 0$, excluding \texttt{pad\_collate} borders, fallback for all-text crops), reference background dispersion $\vbg$, and clamped log-ratio $\mathrm{bg\_dev} = \mathrm{clamp}\big(\log((\vloc + \delta)/(\vbg + \delta)), -3, 3\big)$ with $\delta = 0.05$.}
+
+\subsection{Saturation Guard and Zero-Initialized Residual Modulation}
+\label{sec:method_satguard}
+\todo{Explain \satguard{} (ablation thresholds $[1.0, 254.5]$ and $[2.0, 253.0]$, $\mathrm{sat\_frac\_thresh}=0.5$): clipped ink and blown-out paper carry no grain noise and would otherwise mimic AI over-smoothing ($-3.0$). Describe the 3-ch (\vanillasrm, $+993$ params) vs.\ 6-ch (\bgsrm, $+1{,}425$ params) \texttt{res\_net} ($3\times 3$ conv $\to$ GroupNorm(4) $\to$ GELU $\to$ $3\times 3$ conv) and zero-initialized modulation $\mathrm{feat}' = (1 + s_{\mathrm{srm}})\odot \mathrm{feat} + b_{\mathrm{srm}}$ before \texttt{out\_head}. Note the $+432$ parameter difference vs.\ \vanillasrm{} transparently.}

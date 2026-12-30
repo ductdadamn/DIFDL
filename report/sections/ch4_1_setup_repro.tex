@@ -1,0 +1,29 @@
+% =============================================================================
+% sections/ch4_1_setup_repro.tex — Section 4.1: Setup, Protocol & Reproduction
+% Owners: Zang (training logs & hardware) & Zam (eval protocol)
+% Sources: reproduce_adcd/, results_moc1/, results_moc2/, results_benchmark/
+% =============================================================================
+\section{Experimental Setup, Evaluation Protocol, and Reproduction}
+\label{sec:exp_setup}
+
+\subsection{Hardware, Training Configuration, and Evaluation Protocol}
+\label{sec:exp_protocol}
+\todo{Document RTX 5060 Ti 16GB (Blackwell \texttt{sm\_120}, PyTorch \texttt{cu128}), FP16 AMP + gradient checkpointing, effective batch size $32$ ($\mathrm{bs}=8, \mathrm{accum}=4$), $\mathrm{lr}=10^{-5}$ backbone/\texttt{out\_head}, $\mathrm{srm\_lr}=10^{-4}$ for SRM branch, single \texttt{seed=42} for ablation runs. State the locked \texttt{1e73038} evaluation protocol: Pixel-F1/IoU and \texttt{size\_bin} localization; top-$0.1\%$ image scoring; resolution-matched Val thresholds (\taufull{} on 159 full clean receipts, \taucrop{} on 200 paired clean crops at $\mathrm{FPR}\le 5\%$); 1,000 source-clustered paired bootstrap 95\% CIs over 198 \texttt{source\_id}s.}
+
+\subsection{Milestone 0 Sanity-Check Reproduction and Milestone 1 Baseline}
+\label{sec:exp_moc0_moc1}
+\todo{Report Milestone~0 (20\% \doctamper, 20 epochs: Mean Val F1 $0.2649 \to 0.6130$ at Ep~17, TestingSet $0.6586$, FCD $0.6208$, SCD $0.5877$) and Milestone~1 (60/40 + fixed \texttt{LovaszLoss}, 25 epochs: Receipt Mean Val F1 $0.9241$ at Ep~23, IoU $0.8735$, \doctamper{} retention $0.7694$). Reference \cref{fig:moc0_curves,fig:moc1_curves}.}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{moc0_curves_report.png}
+  \caption{Milestone~0 sanity-check reproduction curves on 20\% of \doctamper{} (20 epochs, RTX~5060~Ti~16GB). Placeholder caption to be refined once prose is added.}
+  \label{fig:moc0_curves}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{moc1_curves_report.png}
+  \caption{Milestone~1 data-adaptation training and validation curves on the 60/40 multi-generator mixture with the \texttt{LovaszLoss} fix.}
+  \label{fig:moc1_curves}
+\end{figure}

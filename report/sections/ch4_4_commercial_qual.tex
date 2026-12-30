@@ -1,0 +1,19 @@
+% =============================================================================
+% sections/ch4_4_commercial_qual.tex — Section 4.4: Commercial AI & Error Analysis
+% Owners: Kiều (error analysis), Mỹ (300 DPI figures), Thiết (commercial-test-v2)
+% Sources: results_benchmark/{summary_commercial,error_cases}.csv
+% =============================================================================
+\section{Commercial AI Case Study, Visualizations, and Error Analysis}
+\label{sec:exp_commercial_qual}
+
+\subsection{Real-World Commercial Editors (\texttt{commercial-test-v2})}
+\label{sec:exp_commercial}
+\todo{Break down all 33 cases (63 evaluation rows): (1) 15 local edits ($5+5+5$: Canva, ChatGPT, Gemini) where M2c leads at F1 $0.6573$ (Canva $0.755$/AUC $1.00$, ChatGPT $0.570$/AUC $0.96$, Gemini $0.648$/AUC $0.88$) and M2b reaches $0.6565$; (2) 15 full-page regenerations where all eight localization models drop to AUC $0.20$--$0.64$ because uniform page resynthesis destroys local inconsistency; (3) 3 passthrough controls where M2b achieves $0/3$ FPR at thr=$0.50$ and all five fine-tuned models achieve $0/18$ FPR at $\taufull$.}
+
+\subsection{Qualitative Comparisons: \texorpdfstring{\ppe{} vs.\ \bgsrm{}}{PPE vs. BG-SRM}}
+\label{sec:exp_qual_vis}
+\todo{Insert 300 DPI qualitative grids exported by My from \texttt{forensic\_maps} (Input, GT, \trufor, \dtd, \adcdnet{} ZS, M1, M2b/M2c) plus \ppe{} vs.\ \bgsrm{} activation maps and the \sdonefive{} text-generation domain demonstration.}
+
+\subsection{Error Analysis: Generator Domain, Tiny Text, and Compression}
+\label{sec:exp_error_analysis}
+\todo{Synthesize Kieu's error analysis using \texttt{error\_cases.csv}: tiny regions ($<0.2\%$ area), OCR exact-match differences between \tdtwo{} ($69.1\%$) and \anytext{} ($40.8\%$), \sdonefive{} residual ink flags ($1.5\%$), \satguard{} $[2.0,253.0]$ clipping artifacts on \lama, and full-page commercial regeneration.}

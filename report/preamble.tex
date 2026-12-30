@@ -1,0 +1,177 @@
+% =============================================================================
+% preamble.tex — Shared packages, layout, styling, and standardized macros
+% Maintained by: Viết (PM & Report Lead). Please coordinate before editing.
+% Compiler: pdfLaTeX + BibTeX (Overleaf-ready, 100% English report)
+% =============================================================================
+
+% --- Encoding, Fonts, and Microtypography ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% --- Page Geometry & Line Spacing ---
+\usepackage[
+  a4paper,
+  left=3.0cm,
+  right=2.5cm,
+  top=2.5cm,
+  bottom=2.5cm,
+  headheight=15pt
+]{geometry}
+\usepackage{setspace}
+\setstretch{1.25}
+
+% --- Graphics & Figures ---
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage{subcaption}
+
+% --- Tables ---
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{makecell}
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+% --- Mathematics ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{bm}
+
+% --- Colors ---
+\usepackage{xcolor}
+\definecolor{difdlPrimary}{HTML}{1B365D}
+\definecolor{difdlAccent}{HTML}{2B6CB0}
+\definecolor{difdlMuted}{HTML}{5A6772}
+\definecolor{difdlCodeBg}{HTML}{F7F9FB}
+\definecolor{difdlTodo}{HTML}{B45309}
+
+% --- Lists ---
+\usepackage{enumitem}
+\setlist{topsep=4pt,itemsep=2pt,parsep=0pt}
+
+% --- Algorithms & Code Listings ---
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{difdlCodeBg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  captionpos=b
+}
+
+% --- Headers & Footers ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{difdlMuted}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{difdlMuted}DIFDL Capstone Report}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\thepage}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+% --- Chapter & Section Titles ---
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{difdlPrimary}}
+  {\filleft\Large\MakeUppercase{\chaptertitlename}\ \Huge\thechapter}
+  {0.6ex}
+  {\titlerule[1.2pt]\vspace{1ex}\huge\raggedright}
+  [\vspace{0.6ex}\titlerule]
+\titlespacing*{\chapter}{0pt}{-15pt}{22pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{difdlPrimary}}
+  {\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{difdlPrimary!90!black}}
+  {\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries\color{black!85}}
+  {\thesubsubsection}{0.6em}{}
+
+% --- Bibliography ---
+\usepackage[numbers,sort&compress]{natbib}
+
+% --- Hyperlinks & Smart Cross-References (keep hyperref + cleveref last) ---
+\usepackage[
+  colorlinks=true,
+  linkcolor=difdlPrimary,
+  citecolor=difdlAccent,
+  urlcolor=difdlAccent,
+  bookmarksnumbered=true,
+  pdfauthor={DIFDL Capstone Team},
+  pdftitle={Document Image Forgery Detection and Localization: Benchmarking and Adapting SOTA Methods}
+]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\pdfstringdefDisableCommands{%
+  \def\adcdnet{ADCD-Net}%
+  \def\bgsrm{BG-SRM}%
+  \def\mefnet{MEF-Net}%
+  \def\ppe{PPE}%
+  \def\qf{QF}%
+  \def\texttt#1{#1}%
+}
+
+% =============================================================================
+% Standardized Terminology & Notation Macros
+% Always use these macros so naming stays consistent across all 7 contributors.
+% =============================================================================
+
+% Models & architectural modules
+\newcommand{\adcdnet}{\textsc{ADCD-Net}}
+\newcommand{\bgsrm}{\textsc{BG-SRM}}
+\newcommand{\vanillasrm}{Vanilla SRM}
+\newcommand{\satguard}{SatGuard}
+\newcommand{\trufor}{TruFor}
+\newcommand{\dtd}{DTD}
+\newcommand{\catnet}{CAT-Net}
+\newcommand{\ffdn}{FFDN}
+\newcommand{\mefnet}{\textsc{MEF-Net}}
+\newcommand{\docres}{DocRes}
+\newcommand{\fph}{FPH}
+\newcommand{\hcd}{HCD}
+\newcommand{\ppe}{PPE}
+
+% Datasets & generators
+\newcommand{\doctamper}{DocTamperV1}
+\newcommand{\tsroie}{T-SROIE}
+\newcommand{\findit}{Find-It-Again}
+\newcommand{\lama}{LaMa}
+\newcommand{\sdonefive}{SD-1.5}
+\newcommand{\anytext}{AnyText}
+\newcommand{\tdtwo}{TextDiffuser-2}
+
+% Mathematical notation
+\newcommand{\taufull}{\ensuremath{\tau_{\mathrm{full}}}}
+\newcommand{\taucrop}{\ensuremath{\tau_{\mathrm{crop}}}}
+\newcommand{\ocrmask}{\ensuremath{M_{\mathrm{ocr}}}}
+\newcommand{\vloc}{\ensuremath{\tilde{v}_{\mathrm{loc}}}}
+\newcommand{\muloc}{\ensuremath{\mu_{\mathrm{loc}}}}
+\newcommand{\vbg}{\ensuremath{\tilde{v}_{\mathrm{bg}}}}
+\newcommand{\qf}{\ensuremath{\mathrm{QF}}}
+
+% Drafting notes — replace the definition below with `\newcommand{\todo}[1]{}`
+% before compiling the final submission PDF.
+\newcommand{\todo}[1]{{\color{difdlTodo}\textbf{[TODO:} #1\textbf{]}}}
+% \newcommand{\todo}[1]{}

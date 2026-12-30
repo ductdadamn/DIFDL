@@ -1,0 +1,15 @@
+% =============================================================================
+% sections/ch3_2_baseline_fixes.tex — Section 3.2: Data Adaptation & Bug Fixes
+% Owners: Viết & Quag
+% Sources: src/ds.py, src/ds_hybrid.py, src/loss/lovasz_loss.py, src/main.py
+% =============================================================================
+\section{Data Adaptation Baseline and Reference Codebase Fixes}
+\label{sec:method_baseline_fixes}
+
+\subsection{Four Verified Fixes in the Reference Repository}
+\label{sec:method_four_fixes}
+\todo{Document precisely: (1) \texttt{BGR $\to$ RGB} color swap in \texttt{GeneralValDs} (\texttt{src/ds.py}); (2) safe fallback for missing \texttt{DocTamperOCR} \texttt{.pkl} bboxes (\texttt{src/ds.py}); (3) disabling \texttt{init\_S = 0} so \texttt{multi\_jpeg} ($\mathrm{min\_qf}=65$) applies to all sources from Epoch~1 (preventing the ``JPEG QF95 = forged'' shortcut on \tsroie{}) plus \texttt{enable\_grad\_checkpointing()}; and (4) fixing \texttt{torch.movedim(probas, 0, -1)} $\to$ \texttt{movedim(probas, 1, -1)} in \texttt{src/loss/lovasz\_loss.py} (citing \citet{berman2018lovasz}), explaining why \texttt{loss\_iou} stalled near $0.70$--$0.73$ during Milestone~0.}
+
+\subsection{60/40 Hybrid Multi-Generator Training Pipeline}
+\label{sec:method_ds_hybrid}
+\todo{Describe \texttt{src/ds\_hybrid.py}: $\sim 4{,}300$ samples/epoch (60\% receipt AI: 998 \tsroie, $\sim 1{,}000$ \lama, $\sim 500$ \sdonefive; 40\% \doctamper{} replay buffer) preserving the pretrained \texttt{ADCDNet.pth} weights and all six original loss terms.}

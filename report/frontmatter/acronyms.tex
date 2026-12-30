@@ -1,0 +1,71 @@
+% =============================================================================
+% frontmatter/acronyms.tex — List of Abbreviations and Mathematical Notation
+% Owner: Viết (update alphabetically whenever a new term/symbol is introduced)
+% =============================================================================
+\chapter*{List of Abbreviations and Notation}
+
+\section*{Abbreviations}
+\begin{longtable}{@{}p{0.22\textwidth}p{0.73\textwidth}@{}}
+  \toprule
+  \textbf{Abbreviation} & \textbf{Meaning} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  \adcdnet & Adaptive DCT and Content Disentanglement Network (ICCV~2025) \\
+  AMP & Automatic Mixed Precision (FP16 training) \\
+  AUC & Area Under the Curve (ROC-AUC or PR-AUC) \\
+  \bgsrm & Background-Guided Truncated Spatial Rich Model \\
+  CER & Character Error Rate \\
+  CI & Confidence Interval (95\% source-clustered paired bootstrap) \\
+  CNN & Convolutional Neural Network \\
+  DCT & Discrete Cosine Transform ($8\times 8$ JPEG block frequency representation) \\
+  DIFDL & Document Image Forgery Detection and Localization \\
+  \dtd & Document Tampering Detector (CVPR~2023) \\
+  FFC & Fast Fourier Convolution (used in \lama) \\
+  FPR & False Positive Rate (image-level, lower is better) \\
+  \fph & Frequency Perception Head (DCT-based module in \adcdnet) \\
+  GAN & Generative Adversarial Network \\
+  GT & Ground Truth binary tampering mask \\
+  \hcd & Hierarchical Content Disentanglement (module in \adcdnet) \\
+  IoU & Intersection over Union (Jaccard index) \\
+  JPEG & Joint Photographic Experts Group lossy compression standard \\
+  OCR & Optical Character Recognition \\
+  \ppe & Paper-tone / Prior Perception Extractor (low-frequency branch in \adcdnet) \\
+  PR-AUC & Area Under the Precision--Recall Curve \\
+  \qf & JPEG Quality Factor \\
+  QT & JPEG Quantization Table \\
+  ROC-AUC & Area Under the Receiver Operating Characteristic Curve \\
+  \satguard & Saturation Guard (excludes clipped ink and blown-out paper pixels) \\
+  \sdonefive & Stable Diffusion 1.5 Inpainting \\
+  SOTA & State of the Art \\
+  SRM & Spatial Rich Model (fixed high-pass residual filters) \\
+  \tdtwo & TextDiffuser-2 (document/OCR-domain diffusion text editor) \\
+  TPR & True Positive Rate (Image-level Recall) \\
+  VAE & Variational Autoencoder \\
+  ZS & Zero-Shot evaluation (no fine-tuning on receipt data) \\
+\end{longtable}
+
+\vspace{1em}
+\section*{Mathematical Notation}
+\begin{longtable}{@{}p{0.22\textwidth}p{0.73\textwidth}@{}}
+  \toprule
+  \textbf{Symbol} & \textbf{Definition} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endlastfoot
+  $I_{\mathrm{orig}}, I_{\mathrm{AI}}$ & Original clean receipt crop/page and AI-synthesized image \\
+  $M, M_{\mathrm{soft}}$ & Binary ground-truth tampering mask and Gaussian-feathered blending alpha \\
+  \ocrmask & Binary character segmentation mask produced by PP-OCR ($1$ = text, $0$ = paper) \\
+  $r$ & Truncated high-pass SRM residual clamped to $[-3, +3]$ in $[0, 255]$ luma scale \\
+  \muloc & Local $9\times 9$ mean of truncated residual $r$ computed in \texttt{float32} \\
+  \vloc & Local dispersion $\mathrm{AvgPool}_{9\times 9}\big((r - \muloc)^2\big)$ computed in \texttt{float32} \\
+  \vbg & Reference background dispersion estimated over unclipped paper pixels ($\ocrmask = 0$) \\
+  $\mathrm{bg\_dev}$ & Log-ratio deviation $\log\big((\vloc + \delta)/(\vbg + \delta)\big)$ clamped to $[-3, +3]$ \\
+  \taufull & Image-level threshold calibrated on 159 clean full-page \findit{} validation receipts ($\mathrm{FPR} \le 5\%$) \\
+  \taucrop & Image-level threshold calibrated on 200 clean paired $512\times 512$ validation crops ($\mathrm{FPR} \le 5\%$) \\
+  $\mathrm{QF}\,70, \mathrm{QF}\,50$ & Real JPEG stress-test recompression at quality factors $70$ and $50$ (4:2:0) \\
+  $\Delta$ & Paired difference between two models (with 95\% source-clustered bootstrap CI) \\
+  pp & Percentage points (absolute difference between two ratios/percentages) \\
+\end{longtable}

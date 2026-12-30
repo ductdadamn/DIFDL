@@ -1,0 +1,28 @@
+% =============================================================================
+% sections/ch5_conclusion.tex — Chapter 5: Conclusion, Limitations, Future Work
+% Owner: Viết (PM & Report Lead)
+% Sources: MASTER_PLAN.md, results_benchmark/README.md (1e73038)
+% =============================================================================
+\chapter{Conclusion, Limitations, and Future Work}
+\label{ch:conclusion}
+
+\section{Summary of Findings}
+\label{sec:concl_summary}
+\todo{Recap the progression from zero-shot SOTA diagnosis to Milestone~1 data adaptation ($0.1582 \to 0.9286$ on \lama+\sdonefive) to \bgsrm{} + \satguard{} $[1.0,254.5]$ (best overall balance across unseen, commercial local, JPEG stress, and clean FPR @ \taufull).}
+
+\section{Limitations}
+\label{sec:concl_limitations}
+\todo{Report all limitations honestly and without overclaiming (supervisor checklist, Dec 21):
+\begin{itemize}
+  \item \textbf{Full-page commercial regeneration:} all eight localization models drop to $\mathrm{AUC} = 0.20$--$0.64$ on the 15+3 full-page cases.
+  \item \textbf{Generator--operation confounding in training:} \tsroie{} handles replacement while \lama/\sdonefive{} handle removal in training.
+  \item \textbf{Single-seed ablations:} Milestones~1 and~2 used a single training seed ($\texttt{seed=42}$); bootstrap CIs capture test-set receipt sampling variance, not training-seed variance.
+  \item \textbf{Parameter count asymmetry:} \bgsrm{} adds $+1{,}425$ parameters vs.\ $+993$ for \vanillasrm{} ($+432$ difference).
+  \item \textbf{Text-edge suppression, not elimination:} truncation $[-3,+3]$ and $\ocrmask = 0$ referencing strongly suppress, rather than completely eliminate, character-edge responses.
+  \item \textbf{Simulated uneven illumination:} note the degradation observed when evaluating M2c under simulated uneven illumination (verify exact figure $42.77\%$ from the committed evaluation artifact before citing).
+  \item \textbf{Split \& benchmark wording:} no \texttt{source\_id} overlap was detected across our split checks, but do not claim absolute ``zero leakage'' or call the test set an ``untouched holdout'' (since it informed error auditing during development). Also note \sdonefive{} ink flags ($1.5\%$), \tsroie{} double compression, and the small-text rate reported in \texttt{selection\_stats.json}.
+\end{itemize}}
+
+\section{Future Work}
+\label{sec:concl_future}
+\todo{Outline concise next steps: (1) multimodal detection combining pixel forensics with OCR logical/arithmetic consistency and global AI-generated-image detectors for full-page edits; (2) cross-domain expansion to natural-scene/poster tampering (e.g., OSTF); (3) copy-move branch integration (\texttt{get\_cm\_map}) and fine-tuning \trufor, \dtd, and \ffdn{} under the same multi-generator receipt protocol; (4) multi-seed training ablations and illumination-robust augmentation.}
