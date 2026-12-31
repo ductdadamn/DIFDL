@@ -12,7 +12,16 @@
 
 \subsection{Qualitative Comparisons: \texorpdfstring{\ppe{} vs.\ \bgsrm{}}{PPE vs. BG-SRM}}
 \label{sec:exp_qual_vis}
-\todo{Insert 300 DPI qualitative grids exported by My from \texttt{forensic\_maps} (Input, GT, \trufor, \dtd, \adcdnet{} ZS, M1, M2b/M2c) plus \ppe{} vs.\ \bgsrm{} activation maps and the \sdonefive{} text-generation domain demonstration.}
+\todo{Insert 300 DPI qualitative grids exported by My from \texttt{forensic\_maps} (Input, GT, \trufor, \dtd, \adcdnet{} ZS, M1, M2b/M2c) plus \ppe{} vs.\ \bgsrm{} activation maps. Waiting for the map archives from Zam.}
+
+\paragraph{Effect of the generator training domain.} We also asked \sdonefive{} to \emph{write} the new text in ten of the \anytext{} regions (\cref{fig:exp_sd15_writing}). None of the ten results was correct: the region was left blank, blurred, or filled with wrong or meaningless characters. \anytext{} is imperfect on the same regions but produces recognizable text. This is consistent with their training data, which are general web images for \sdonefive{} and text images for \anytext{}, and is the reason why \sdonefive{} is used only for removal in our dataset. These demonstration images belong to no training or test set.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{data_sd15_text_writing.png}
+  \caption{\sdonefive{} and \anytext{} asked to write the text shown on the left (enlarged).}
+  \label{fig:exp_sd15_writing}
+\end{figure}
 
 \subsection{Error Analysis: Generator Domain, Tiny Text, and Compression}
 \label{sec:exp_error_analysis}

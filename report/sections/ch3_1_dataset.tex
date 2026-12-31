@@ -1,24 +1,185 @@
 % =============================================================================
 % sections/ch3_1_dataset.tex — Section 3.1: Multi-Generator Receipt Dataset
 % Owners: Mỹ (difdl-synth-v2, QA) & Thiết (commercial-test-v2)
-% Sources: docs/DATA_SYNTH.md, docs/DATASET_RELEASE.md,
+% Sources: docs/DATA_SYNTH.md, docs/DATASET_RELEASE.md, docs/TEST_SET4_SPEC.md,
+%          release manifests and QA reports inside difdl-synth-v2,
 %          results_benchmark/test_set_metadata_summary.csv
 % =============================================================================
 \section{Multi-Generator Receipt Dataset and Split Protocol}
 \label{sec:method_dataset}
 
+Adapting \adcdnet{} to AI-edited receipts requires data that existing sets do not provide together: receipts only, several families of generators, accurate pixel masks, and splits that keep each receipt on one side. We also wanted to separate the \emph{type of edit} from the \emph{type of generator}. If a CNN only erased text and a diffusion model only wrote it, a difference in detection could come from either. We therefore use two generators for removal and two for writing, and run each pair on the same regions at test time.
+
 \subsection{Source Corpora and Split Integrity}
 \label{sec:method_splits}
-\todo{Document \findit{} clean receipts ($483$/$159$/$183$, excluding corrupted \texttt{X51008114260.png} and deduplicating split conflicts such as \texttt{X51006619709} to the earliest split), \tsroie{} ($998$/$255$/$326$, JPEG QF95 4:2:0, 17 anti-aliased masks binarized at $>127$), and \doctamper{} replay buffer. State accurately: \emph{no \texttt{source\_id} overlap was detected across our split checks} (avoid absolute ``zero leakage'' claims and do not call the test set an ``untouched holdout'').}
+
+\paragraph{Authentic receipts.} All our edits start from \findit{} \citep{vanderlinden2023finditagain}, a set of 988 scanned receipts derived from SROIE \citep{huang2019sroie}. We keep only images labelled as not forged and skip one malformed row (\texttt{X51008114260.png}). This leaves 483 training, 159 validation, and 183 test receipts.
+
+\paragraph{T-SROIE.} \tsroie{} \citep{tsroie_docprotocol} contains receipts in which text was replaced by SRNet \citep{wu2019editing}. We did not generate these images. Our copy has 1{,}579 crops of $512\times512$ pixels from 360 receipts, all stored as JPEG at $\qf\,95$ with 4:2:0 chroma subsampling. Each crop follows the split of the \findit{} receipt with the same identifier, which gives 998, 255, and 326 crops. In 17 masks the borders are anti-aliased, so all masks are binarized at 127.
+
+\paragraph{DocTamper replay.} During training, 1{,}800 images per epoch are drawn from \doctamper{} \citep{qu2023towards} to preserve general document knowledge (\cref{sec:method_ds_hybrid}). They are not used as receipt test data.
+
+\paragraph{Split rule.} Every image derived from a receipt stays in the split of that receipt, because crops of one receipt share paper, font, and scanner. The published \findit{} lists are not fully disjoint: \texttt{X51006619709} appears in both training and validation. We assign such an identifier to the earliest split, here training. After this rule, no \texttt{source\_id} overlap was detected across our split checks, which cover 516 training, 169 validation, and 198 test receipts.
 
 \subsection{Generator Zoo, Operations, and Blending Policy}
 \label{sec:method_generators}
-\todo{Detail \texttt{difdl-synth-v2} (19,326 SHA-256 verified files): \lama{} ($1000/200/200$), \sdonefive{} Removal ($500/100/200$, prefill + \texttt{strength=0.55}, inward feather, 1.5\% ink flags), paired \anytext{} (250: 175 replacement, 75 insertion) and \tdtwo{} (249 paired, outward 3px Gaussian blend, OCR exact-match 69.1\% vs.\ 40.8\%). Note the training-set generator--operation confounding honestly for Chapter~5.}
+
+\Cref{tab:data_generators} lists the generators. The three operations match common receipt fraud: \emph{removal} deletes a line such as a discount, \emph{replacement} changes an amount or a date, and \emph{insertion} adds an entry on blank paper.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Generators, original training domains, and number of forged crops per split. \emph{Seen} generators are used for training; \emph{unseen} generators appear only at test time.}
+  \label{tab:data_generators}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l L l r r r@{}}
+    \toprule
+    Generator & Family (training domain) & Operation & Train & Val & Test \\
+    \midrule
+    \multicolumn{6}{@{}l}{\emph{Seen}} \\
+    \tsroie{} / SRNet & GAN (synthetic text) & Replacement & 998 & 255 & 326 \\
+    \lama{} \citep{suvorov2022lama} & Fourier CNN (Places2 scenes) & Removal & 1{,}000 & 200 & 200 \\
+    \sdonefive{} Inpainting \citep{rombach2022ldm} & Latent diffusion (LAION) & Removal & 500 & 100 & 200 \\
+    \midrule
+    \multicolumn{6}{@{}l}{\emph{Unseen}} \\
+    \anytext{} \citep{tuo2024anytext} & Text diffusion (AnyWord-3M) & \makecell[tl]{175 replacement\\75 insertion} & -- & -- & 250 \\
+    \tdtwo{} \citep{chen2024textdiffuser2} & Text diffusion (MARIO-10M) & \makecell[tl]{174 replacement\\75 insertion} & -- & -- & 249 \\
+    \midrule
+    Total & & & 2{,}498 & 555 & 1{,}225 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Selecting regions.} Regions are chosen before any generator runs and stored in manifests, together with a random seed for each image. PP-OCRv5 \citep{du2020ppocr} first reads the text lines of each receipt. A line is eligible if its confidence is at least 0.7, its height is between 8 and 80 pixels, and it fits in a $512\times512$ crop. Removal favours lines with digits, which make up 895 of the 1{,}000 \lama{} training samples. For replacement, about half of the digits change and the format is kept (\texttt{12.50} may become \texttt{17.90}). The line must also be at least 14 pixels high, since \anytext{} does not write smaller text reliably; only 3 of the 4{,}463 eligible digit lines in the test receipts are excluded by this rule. Insertion places a typical entry, such as \texttt{QTY 2}, on bright and uniform paper.
+
+Crops are cut at native resolution, with corners on multiples of 8 pixels to match the JPEG block grid. The 21 receipts with a side shorter than 512 pixels are skipped. The ground-truth mask is the text box enlarged by 3 pixels. It marks the edited region, not the outline of the characters.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{data_generator_samples.png}
+  \caption{Test samples from the four generators we ran. The first two rows and the last two rows are pairs: the same region is edited by two different models. TD-2 denotes \tdtwo{}. Differences are amplified four times and inverted.}
+  \label{fig:data_samples}
+\end{figure}
+
+\paragraph{Removal with LaMa.} \lama{} receives the crop with up to 256 pixels of context on each side. Every pixel outside the mask is then copied back from the original.
+
+\paragraph{Removal with SD-1.5.} In its standard setting, \sdonefive{} did not erase text. At denoising strength 1.0, and despite a prompt asking for blank paper, it wrote new characters in the style of the surrounding lines (\cref{fig:data_sweep}). This would have mixed replacement into the removal set. We therefore fill the region with the local paper colour and grain, and let \sdonefive{} start from this image at a lower strength.
+
+We compared four strengths on the same ten test crops. A sample is flagged when its share of dark pixels exceeds, by more than 2 percentage points, the share explained by table rules in the original. Strengths 1.0, 0.85, 0.7, and 0.55 gave 7, 2, 2, and 1 flagged samples. We use 0.55, which runs about 16 of the 30 denoising steps. A lower value would leave mostly our own fill instead of diffusion output. Flagged samples are retried with up to two new seeds. In the full set, 12 of 800 images (1.5\%) remain flagged. We keep them, because the region was still edited and the label is correct.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{data_sd15_strength_sweep.png}
+  \caption{\sdonefive{} removal at four denoising strengths $s$. At $s=1.0$ the model invents text, for example \texttt{5.00 SR} in the second row. At $s=0.55$ the regions are blank.}
+  \label{fig:data_sweep}
+\end{figure}
+
+\paragraph{Writing with AnyText and TextDiffuser-2.} Both models write the text given in the manifest into the target box. \tdtwo{} uses the default settings of its official demo (guidance 2.5, 20 steps). In a pilot on 12 samples, guidance 7.5 with 50 steps gave one more correct text, but the characters were visibly bolder and more saturated. One \anytext{} sample has no \tdtwo{} counterpart because its text contains a non-ASCII symbol.
+
+We read the results back with OCR (\cref{tab:data_ocr}). \tdtwo{} writes the requested text more often than \anytext{}, and \cref{fig:data_td2} shows typical differences in appearance. The OCR matches only about 88.5\% of the \emph{unedited} lines exactly, so these rates are lower bounds. A misspelled result is still a forgery with a correct mask, but it is a less convincing one.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Text accuracy on the unseen test set, measured by OCR. CER is the mean character error rate over all samples.}
+  \label{tab:data_ocr}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    & \multicolumn{3}{c}{Exact match (\%)} & \\
+    \cmidrule(lr){2-4}
+    Generator & Replacement & Insertion & All & CER \\
+    \midrule
+    \anytext{} ($n=250$) & 38.3 & 46.7 & 40.8 & 0.254 \\
+    \tdtwo{} ($n=249$) & 62.6 & 84.0 & 69.1 & 0.104 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{data_anytext_vs_td2.png}
+  \caption{The same insertions written by \anytext{} and \tdtwo{} (enlarged). \anytext{} can be faint, misspelled, or coloured; \tdtwo{} tends to be bolder than receipt print.}
+  \label{fig:data_td2}
+\end{figure}
+
+\paragraph{Blending.} Diffusion models re-encode the whole crop and slightly alter all of it. We therefore paste only the edited region back into the original:
+\begin{equation}
+  I_{\mathrm{out}} = \alpha\, I_{\mathrm{AI}} + (1-\alpha)\, I_{\mathrm{orig}} .
+  \label{eq:data_blend}
+\end{equation}
+For \sdonefive{}, which is used in training, $\alpha$ fades \emph{inside} the mask. As with \lama{}, all pixels outside the mask are identical to the original, so the label is exact. For \anytext{} and \tdtwo{}, which are used only for testing, $\alpha$ is a Gaussian transition of about 3 pixels \emph{outside} the mask. It hides the seam better, but this narrow band is altered without being labelled as forged.
+
+\paragraph{Paired design.} \lama{} and \sdonefive{} share receipt, crop, and mask in all 200 test pairs and in 100 validation pairs. In training they use different lines, for variety. \anytext{} and \tdtwo{} share crop, target box, and text in all 249 test pairs. \tdtwo{} places text on a 4-pixel grid, so its mask contains the \anytext{} mask and is somewhat larger (median ratio 1.13). Each image we generated is also stored with the unedited version of its crop. Image-level detection can thus compare images of equal size and format.
+
+\paragraph{Remaining confounding.} The pairs separate generator from operation at test time only. In training, replacement always comes from \tsroie{} and removal always from \lama{} or \sdonefive{}. In addition, every receipt crop used for training contains a forgery. We return to both points in \cref{sec:concl_limitations}.
+
+\subsection{Test Sets and Edited Area}
+\label{sec:method_testsets}
+
+The data form four test sets:
+\begin{enumerate}
+  \item \textbf{Seen generators:} \tsroie{}, \lama{}, and \sdonefive{} on test receipts (726 crops).
+  \item \textbf{Unseen generators:} \anytext{} and \tdtwo{} (499 crops).
+  \item \textbf{Authentic and compressed images:} the 183 authentic test receipts, and JPEG versions of Sets~1 and~2.
+  \item \textbf{Commercial tools:} 33 images made with ChatGPT, Gemini, and Canva.
+\end{enumerate}
+All four draw on the same 198 test receipts and are not independent samples. Confidence intervals in \cref{ch:experiments} are therefore computed by resampling receipts, not images.
+
+Edits are small, typically about 2\% of the crop (\cref{tab:data_area}). A model that predicts ``authentic'' everywhere would reach about 98\% pixel accuracy, which is why we report F1 and IoU. \tsroie{} has the most very small edits: 28 of its 326 masks cover less than 0.2\% of the crop, against 1 of the 499 masks in Set~2.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Edited area as a percentage of the $512\times512$ test crop.}
+  \label{tab:data_area}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Source & Median & 5th--95th percentile & Below 1\% & Below 0.2\% \\
+    \midrule
+    \tsroie{} & 1.56 & 0.16--5.62 & 117 / 326 & 28 / 326 \\
+    \lama{} and \sdonefive{} (same masks) & 2.14 & 0.44--8.66 & 32 / 200 & 2 / 200 \\
+    \anytext{} & 1.96 & 0.35--5.51 & 39 / 250 & 1 / 250 \\
+    \tdtwo{} & 2.21 & 0.44--6.10 & 32 / 249 & 0 / 249 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \subsection{JPEG Stress Tests and Commercial AI Case Study}
 \label{sec:method_stress_commercial}
-\todo{Describe real JPEG $\qf\,70/50$ (4:2:0, pristine also compressed; note \tsroie{} undergoes double compression from QF95) and \texttt{commercial-test-v2} (33 real cases: 15 local $512\times 512$, 15 full-page, 3 passthrough \texttt{operation=none, label=0}).}
+
+\paragraph{JPEG stress test.} Images shared through messaging applications are usually recompressed. We save all 1{,}225 test crops as real JPEG files at $\qf\,70$ and $\qf\,50$, with 4:2:0 subsampling. The authentic counterparts are compressed in the same way; otherwise the file format alone would separate the two classes. \tsroie{} is reported separately, because its images were already JPEG files and are compressed a second time.
+
+% Thiet: commercial-test-v2 goes here.
+\todo{Describe \texttt{commercial-test-v2} (33 real cases: 15 local $512\times 512$, 15 full-page, 3 passthrough \texttt{operation=none, label=0}).}
 
 \subsection{OCR Mask Generation and Isolation}
 \label{sec:method_ocr_masks}
-\todo{Describe PP-OCR \citep{du2020ppocr} masks ($100\%$ manifest coverage across all 24/24 official inference runs) and the critical fix ensuring all 2,712 \texttt{paired\_crop} evaluations read \texttt{pristine/} OCR masks rather than tampered \texttt{images/} OCR masks.}
+
+\adcdnet{} and \bgsrm{} need a mask \ocrmask{} that separates text from paper. We compute it with the PP-OCRv5 text detector, keeping detections with a score above 0.5. This mask is a model input and is independent of the ground truth. The official benchmark read precomputed OCR masks in all 24 inference runs (eight models on validation, test, and commercial data), without falling back to a simpler method.
+
+One error found during development concerned the authentic counterparts of the edited crops. They were first evaluated with the OCR mask of the \emph{edited} image, whose text differs after removal or insertion. The input of an authentic image thus carried information about the forgery. In the official benchmark, all 2{,}712 authentic paired crops use masks computed from the authentic image itself.
+
+\subsection{Quality Control and Release}
+\label{sec:method_data_qa}
+
+An automatic check follows each generator. It stops on a missing file, a wrong size, an empty mask, a change outside the permitted region, or a receipt identifier found in two splits. We then inspected contact sheets by eye. \Cref{tab:data_qa} summarizes the results.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Verification of the released data.}
+  \label{tab:data_qa}
+  \small
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    Check & Result \\
+    \midrule
+    Receipt identifiers detected in more than one split & 0 \\
+    \lama{} and \sdonefive{} images changed outside the mask & 0 / 2{,}200 \\
+    \lama{}--\sdonefive{} pairs with identical crop and mask & 300 / 300 \\
+    \anytext{}--\tdtwo{} pairs with identical original crop & 249 / 249 \\
+    \sdonefive{} images flagged for remaining ink & 12 / 800 \\
+    Files matching their SHA-256 checksum & 19{,}326 / 19{,}326 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The data are released as fixed archives, \texttt{difdl-synth-v2} and \texttt{commercial-test-v2}, and all results in this report use these versions. They are shared privately, because the images are real receipts whose redistribution terms are unclear.
