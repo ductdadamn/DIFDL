@@ -1,21 +1,165 @@
-% =============================================================================
-% sections/ch3_3_bgsrm.tex — Section 3.3: BG-SRM and Saturation Guard
-% Owners: Quag & Viết
-% Sources: src/model/srm.py, src/model/model.py, scripts/verify_bgsrm.py
-% =============================================================================
 \section{Background-Guided Truncated SRM (\bgsrm)}
 \label{sec:method_bgsrm}
 
+The proposed branch complements the existing visual,
+frequency-domain, and paper-property representations
+of \adcdnet{} by introducing high-frequency residual
+information referenced against the paper background.
+
 \subsection{Fixed SRM Extraction and Amplitude Truncation}
 \label{sec:method_srm_trunc}
-\todo{Write exact equations from \texttt{src/model/srm.py}: ImageNet denormalization to $[0,255]$ luminance ($0.299R+0.587G+0.114B$), convolution with the three fixed $5\times 5$ SRM kernels ($f_1/4$, $f_2/12$, $f_3/2$), and clamping to $[-3,+3]$ to obtain truncated residual $r$. State accurately that truncation plus background referencing \emph{strongly suppresses} (rather than completely eliminates) text-edge responses.}
+
+Let $I$ denote the ImageNet-normalized RGB input.
+The original intensity range is recovered through
+\begin{equation}
+I_{255}=255\operatorname{clip}
+(I\odot\sigma_{\mathrm{IM}}+\mu_{\mathrm{IM}},0,1).
+\end{equation}
+The recovered image is converted to luminance:
+\begin{equation}
+Y=0.299R+0.587G+0.114B.
+\end{equation}
+
+Three fixed $5\times5$ SRM high-pass filters with
+normalization factors $1/4$, $1/12$, and $1/2$
+are applied using reflection padding.
+The residual responses are truncated:
+\begin{equation}
+r_k=\operatorname{clip}(K_k*Y,-3,3),
+\qquad k\in\{1,2,3\}.
+\end{equation}
+Amplitude truncation limits the influence of strong
+intensity transitions. Together with background
+referencing, it strongly suppresses the dominance
+of text-edge responses without eliminating them.
 
 \subsection{Background-Guided Local Dispersion Normalization}
 \label{sec:method_bgsrm_disp}
-\todo{Present the exact \texttt{float32} formulation implemented in \texttt{src/model/srm.py}:
-$\muloc = \mathrm{AvgPool}_{9\times 9}(r)$ and $\vloc = \mathrm{AvgPool}_{9\times 9}\big((r - \muloc)^2\big)$.
-Do \emph{not} call this ``conventional local variance'' (avoiding ambiguity with $\mathbb{E}[r^2]-\mathbb{E}[r]^2$ or Bessel-corrected variance). Describe pure-paper mask construction ($\ocrmask = 0$, excluding \texttt{pad\_collate} borders, fallback for all-text crops), reference background dispersion $\vbg$, and clamped log-ratio $\mathrm{bg\_dev} = \mathrm{clamp}\big(\log((\vloc + \delta)/(\vbg + \delta)), -3, 3\big)$ with $\delta = 0.05$.}
+
+For each residual channel, the local mean and dispersion
+are computed using $9\times9$ average pooling:
+\begin{align}
+\muloc&=\operatorname{AvgPool}_{9\times9}(r),\\
+\vloc&=\operatorname{AvgPool}_{9\times9}
+\left((r-\muloc)^2\right).
+\end{align}
+Both operations use reflection padding and unit stride.
+Calculations are performed in float32 independently
+of mixed-precision training.
+
+This quantity is a local residual dispersion measure,
+rather than conventional local variance, because each
+residual is centered using its own local mean.
+
+The OCR mask identifies non-text regions.
+A $5\times5$ dilation excludes a two-pixel neighborhood
+around detected characters. Locations whose mean
+dispersion across channels is at most $10^{-6}$
+are initially excluded to reduce the influence
+of constant padded regions.
+
+When fewer than 64 eligible pixels remain, the
+text-neighborhood constraint is relaxed. When fewer
+than 16 eligible pixels remain under the relaxed mask,
+the implementation falls back to the raw non-text
+mask. Further fallbacks allow the reference to be
+computed for all-text and highly saturated images.
+
+Let $M_{\mathrm{bg}}$ denote the selected background mask.
+The channel-wise reference dispersion is
+\begin{equation}
+\vbg_k=
+\frac{\sum_u M_{\mathrm{bg}}(u)\vloc_k(u)}
+{\max(1,\sum_u M_{\mathrm{bg}}(u))}.
+\end{equation}
+
+The implemented amplitude estimates are
+\begin{align}
+\sigma_{\mathrm{loc},k}&=\sqrt{\vloc_k+\epsilon},\\
+\sigma_{\mathrm{bg},k}&=\sqrt{\vbg_k+\epsilon},
+\end{align}
+where $\epsilon=10^{-4}$.
+
+The background-relative deviation is
+\begin{equation}
+D_k=\operatorname{clip}
+\left(
+\log\frac{\sigma_{\mathrm{loc},k}+\delta}
+{\sigma_{\mathrm{bg},k}+\delta},-3,3
+\right),
+\end{equation}
+with $\delta=0.05$.
+Negative values indicate lower residual amplitude
+relative to the background, while positive values
+indicate higher residual amplitude.
+This is a relative texture cue rather than a direct
+classification of manipulated pixels.
 
 \subsection{Saturation Guard and Zero-Initialized Residual Modulation}
 \label{sec:method_satguard}
-\todo{Explain \satguard{} (ablation thresholds $[1.0, 254.5]$ and $[2.0, 253.0]$, $\mathrm{sat\_frac\_thresh}=0.5$): clipped ink and blown-out paper carry no grain noise and would otherwise mimic AI over-smoothing ($-3.0$). Describe the 3-ch (\vanillasrm, $+993$ params) vs.\ 6-ch (\bgsrm, $+1{,}425$ params) \texttt{res\_net} ($3\times 3$ conv $\to$ GroupNorm(4) $\to$ GELU $\to$ $3\times 3$ conv) and zero-initialized modulation $\mathrm{feat}' = (1 + s_{\mathrm{srm}})\odot \mathrm{feat} + b_{\mathrm{srm}}$ before \texttt{out\_head}. Note the $+432$ parameter difference vs.\ \vanillasrm{} transparently.}
+
+Naturally clipped regions, including dark ink and
+overexposed paper, can exhibit low residual dispersion
+and may therefore resemble artificially smoothed content.
+
+The \satguard{} mechanism identifies saturated pixels:
+\begin{equation}
+S(u)=\mathbf{1}
+[Y(u)\leq t_{\mathrm{low}}\lor
+Y(u)\geq t_{\mathrm{high}}].
+\end{equation}
+
+A local validity mask is computed as
+\begin{equation}
+V(u)=\mathbf{1}
+[\operatorname{AvgPool}_{9\times9}(S)(u)<0.5].
+\end{equation}
+
+Windows containing at least 50\% saturated pixels
+are excluded from the preferred background masks.
+If insufficient eligible background remains,
+the fallback hierarchy progressively relaxes the
+selection constraints.
+
+The deviation maps are subsequently gated:
+\begin{equation}
+\widehat{D}_k(u)=V(u)D_k(u).
+\end{equation}
+
+The evaluated saturation threshold configurations
+are $[1.0,254.5]$ and $[2.0,253.0]$.
+The recovered M2c checkpoint records the former
+configuration in its metadata.
+
+The vanilla SRM branch receives three normalized
+residual channels, whereas \bgsrm{} receives six:
+\begin{equation}
+X_{\mathrm{SRM}}=
+\operatorname{Concat}[r/3,\widehat{D}/3].
+\end{equation}
+
+The residual network consists of a $3\times3$
+convolution with 16 output channels, Group Normalization
+with four groups, GELU activation, and a second
+$3\times3$ convolution producing a single-channel map.
+
+Two independent $1\times1$ projections transform
+this map into scale and bias tensors. The localization
+features are modulated immediately before the output head:
+\begin{equation}
+F'=(1+s_{\mathrm{SRM}})\odot F+b_{\mathrm{SRM}}.
+\end{equation}
+
+Both projections are initialized with zero weights
+and biases, ensuring $F'=F$ at initialization.
+
+The vanilla SRM and \bgsrm{} branches introduce
+993 and 1,425 trainable parameters, respectively.
+The difference of 432 parameters originates from
+the additional input channels of the first convolution.
+
+The mechanism complements existing forensic features
+rather than acting as an independent detector.
+Its effectiveness depends on the estimated background
+and may be reduced by severe illumination variation
+or inaccurate text-region masks.

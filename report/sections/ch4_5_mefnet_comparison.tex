@@ -1,14 +1,68 @@
-% =============================================================================
-% sections/ch4_5_mefnet_comparison.tex — Auxiliary comparison (~0.5–1 page ONLY)
-% Owners: Quag & Viết
-% Sources: results_mef/final/ (75cb99b) AND verify origin/Zang commit 711dd40
-%          (and newer 2eff0ba) before freezing exact V4 CNF numbers!
-% =============================================================================
 \section{Auxiliary Comparison: Receipt Specialist Without Forensic Pretraining}
 \label{sec:exp_mefnet}
 
-\todo{Keep this subsection brief (\textbf{0.5--1 page} at the end of Chapter~4) to answer: ``Why not build a receipt specialist to compare?'' Do \emph{not} dilute the main \adcdnet{} + \bgsrm{} narrative.
+To examine the performance achievable without general
+document-forensic pretraining, we developed \mefnet{},
+a receipt specialist using an ImageNet-pretrained
+ConvNeXt-Tiny backbone \citep{liu2022convnext},
+without \doctamper{} forensic pretraining.
 
-\textbf{Terminology rule (supervisor feedback, Dec 21):} Describe \mefnet{} accurately as a \emph{receipt specialist using an ImageNet-pretrained \texttt{ConvNeXt-Tiny} backbone \citep{liu2022convnext} without \doctamper{} document-forensic pretraining}. Do \textbf{not} call it ``trained from scratch''.
+The selected V4 CNF architecture combines multiscale
+visual features, global color normalization, and
+multiscale forensic residual extraction.
+Its separate receipt-only development dataset contains
+3,498 training and 755 validation samples.
+Results aggregate three independently trained seeds
+(42, 43, and 44), archived on branch \texttt{Zang}
+at commit \texttt{711dd40}.
 
-\textbf{Version check before finalizing:} The frozen \texttt{main} branch stores the 2-seed \mefnet{} G0/G5 run (\texttt{results\_mef/final/}, commit \texttt{75cb99b}: G0 Original Mean F1 $= 74.70\%$ vs.\ M2c $87.64\%$). If citing the newer \mefnet{} V4 CNF 3-seed run (\texttt{origin/Zang} commit \texttt{711dd40}: Original Mean F1 $= 80.91\%$, $\Delta = -6.73$~pp, 95\% CI $[-8.50,-4.97]$; \anytext{} $-14.81$~pp, \tdtwo{} $-24.69$~pp, Commercial Local $-30.73$~pp, $\qf\,70$ ALL $-13.20$~pp), first verify commit \texttt{711dd40} (and check whether \texttt{2eff0ba} superseded it) and explicitly state the provenance/seed count and separate training data.}
+\begin{table}[htbp]
+\centering
+\small
+\caption{Auxiliary comparison of mean pixel-level F1 (\%).}
+\label{tab:mefnet_comparison}
+\begin{tabular}{lrr}
+\toprule
+Condition & CNF & M2c\\
+\midrule
+Official original & 80.91 & \textbf{87.64}\\
+JPEG QF70 & 65.45 & \textbf{78.64}\\
+JPEG QF50 & 63.02 & \textbf{71.03}\\
+\midrule
+Photometric original & 80.91 & \textbf{87.61}\\
+Uneven illumination & \textbf{63.85} & 42.77\\
+Color distortion & 75.76 & \textbf{85.59}\\
+Contrast distortion & 79.49 & \textbf{86.07}\\
+Combined distortion & \textbf{68.90} & 67.20\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+M2c achieves stronger overall localization performance
+on the official benchmark. The original-condition
+difference for CNF relative to M2c is $-6.73$
+percentage points (pp), with a paired source-cluster
+bootstrap 95\% confidence interval of $[-8.50,-4.97]$ pp.
+
+CNF nevertheless achieves higher F1 on the seen
+\lama{} and \sdonefive{} removal subsets, with
+differences of $+5.28$ and $+3.58$ pp, respectively.
+Conversely, its performance is substantially lower
+on the unseen generators and commercial local edits.
+
+Under simulated uneven illumination, CNF exceeds
+M2c by 21.08 pp, with a paired 95\% confidence
+interval of $[18.05,24.14]$ pp.
+The combined-distortion advantage is inconclusive.
+
+These comparisons concern complete trained systems,
+not isolated architectural effects: training data,
+pretraining, augmentation, and preprocessing differ.
+The photometric inference pipelines also differ in
+their treatment of color.
+
+The results support retaining M2c as the primary
+model while identifying illumination robustness
+as a potential direction for improvement.
+The simulated distortions and incomplete external
+validation limit broader generalization claims.

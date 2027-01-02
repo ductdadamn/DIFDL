@@ -1,15 +1,78 @@
-% =============================================================================
-% sections/ch3_2_baseline_fixes.tex — Section 3.2: Data Adaptation & Bug Fixes
-% Owners: Viết & Quag
-% Sources: src/ds.py, src/ds_hybrid.py, src/loss/lovasz_loss.py, src/main.py
-% =============================================================================
 \section{Data Adaptation Baseline and Reference Codebase Fixes}
 \label{sec:method_baseline_fixes}
 
 \subsection{Four Verified Fixes in the Reference Repository}
 \label{sec:method_four_fixes}
-\todo{Document precisely: (1) \texttt{BGR $\to$ RGB} color swap in \texttt{GeneralValDs} (\texttt{src/ds.py}); (2) safe fallback for missing \texttt{DocTamperOCR} \texttt{.pkl} bboxes (\texttt{src/ds.py}); (3) disabling \texttt{init\_S = 0} so \texttt{multi\_jpeg} ($\mathrm{min\_qf}=65$) applies to all sources from Epoch~1 (preventing the ``JPEG QF95 = forged'' shortcut on \tsroie{}) plus \texttt{enable\_grad\_checkpointing()}; and (4) fixing \texttt{torch.movedim(probas, 0, -1)} $\to$ \texttt{movedim(probas, 1, -1)} in \texttt{src/loss/lovasz\_loss.py} (citing \citet{berman2018lovasz}), explaining why \texttt{loss\_iou} stalled near $0.70$--$0.73$ during Milestone~0.}
+
+Before adapting \adcdnet{} to receipt forgery localization,
+we addressed implementation issues affecting data consistency,
+training stability, and loss computation.
+
+\paragraph{Color-channel consistency.}
+OpenCV loads images in BGR order, whereas subsequent PIL-based
+processing assumes RGB order. The validation loader
+\texttt{GeneralValDs} in \texttt{src/ds.py} was corrected
+using \texttt{cv2.COLOR\_BGR2RGB}, ensuring the intended
+color convention before subsequent preprocessing.
+
+\paragraph{Missing OCR annotations.}
+The revised data pipeline loads available OCR annotations
+and falls back to morphological text-region extraction
+when annotation files are missing. This prevents missing
+annotations from interrupting data loading, although the
+fallback does not guarantee equivalent text-region accuracy.
+
+\paragraph{JPEG augmentation and memory management.}
+The hybrid training pipeline applies one to three JPEG
+compression stages uniformly across training sources
+from the first epoch, with a minimum quality factor of 65.
+This reduces the opportunity to exploit the association
+between JPEG-encoded \tsroie{} samples and PNG-encoded
+synthetic samples as a generator-specific shortcut.
+It does not eliminate all compression-related confounding.
+Activation checkpointing of Restormer transformer blocks
+reduces training memory consumption at the cost of
+additional computation during backpropagation.
+
+\paragraph{Lovasz loss dimension correction.}
+The Lovasz loss \citep{berman2018lovasz} requires one row
+per spatial prediction and one column per class.
+For a probability tensor of shape $B\times C\times H\times W$,
+the original implementation incorrectly moved the batch
+dimension instead of the class dimension.
+The corrected operation is
+\begin{equation}
+P=\operatorname{reshape}_{(-1,C)}
+\left(\operatorname{movedim}(p,1,-1)\right).
+\end{equation}
+This preserves the association between spatial predictions
+and their class probabilities. The incorrect ordering
+provides a plausible explanation for the limited improvement
+of the IoU-related loss during Milestone~0, although its
+individual effect was not isolated experimentally.
 
 \subsection{60/40 Hybrid Multi-Generator Training Pipeline}
 \label{sec:method_ds_hybrid}
-\todo{Describe \texttt{src/ds\_hybrid.py}: $\sim 4{,}300$ samples/epoch (60\% receipt AI: 998 \tsroie, $\sim 1{,}000$ \lama, $\sim 500$ \sdonefive; 40\% \doctamper{} replay buffer) preserving the pretrained \texttt{ADCDNet.pth} weights and all six original loss terms.}
+
+The hybrid pipeline in \texttt{src/ds\_hybrid.py}
+adapts the pretrained forensic model to receipt-specific
+manipulations while retaining exposure to general document
+forgery examples.
+
+Each epoch contains approximately 4,300 samples:
+998 \tsroie{} samples, 1,000 \lama{} samples,
+500 \sdonefive{} samples, and 1,800 examples sampled
+from the \doctamper{} training partition.
+This corresponds to approximately 58.1\% receipt-specific
+and 41.9\% general document examples.
+
+The general document subset acts as a replay buffer
+intended to mitigate catastrophic forgetting.
+Training starts from the pretrained
+\texttt{ADCDNet.pth} checkpoint and retains the original
+multi-objective loss formulation.
+
+The training generators and manipulation operations
+are not fully crossed. Generator-specific generalization
+therefore cannot be completely separated from
+operation-specific generalization.
